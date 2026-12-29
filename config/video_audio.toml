@@ -1,0 +1,33 @@
+# ==============================================================================
+# Marthor - Configuration Vidéo & Son
+# ==============================================================================
+
+[video]
+# Résolutions supportées :
+#   - "1080p" : 1920 x 1080 (Full HD)
+#   - "2160p" : 3840 x 2160 (4K UHD)
+resolution = "1080p"
+
+# Mode de fenêtre : "windowed", "borderless_fullscreen", "fullscreen"
+window_mode = "windowed"
+
+# Synchronisation verticale (évite le déchirement d'image)
+vsync = true
+
+# Champ de vision vertical en degrés (60.0 à 110.0)
+fov_degrees = 75.0
+
+# Anti-aliasing MSAA : "off", "2x", "4x"
+msaa = "4x"
+
+# Ombres dynamiques (true / false)
+shadows = true
+
+[audio]
+# Activer ou désactiver complètement l'audio
+enabled = true
+
+# Volumes compris entre 0.0 (muet) et 1.0 (maximum)
+master_volume = 0.80
+sfx_volume = 0.90
+music_volume = 0.30

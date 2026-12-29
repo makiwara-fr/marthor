@@ -1,0 +1,78 @@
+# ==============================================================================
+# Marthor - Définition d'arme (Weapon)
+# ==============================================================================
+# Chaque arme est définie par :
+#   - sa puissance de tir (`[firepower]`)
+#   - sa cadence de tir (`[fire_rate]`)
+#   - sa taille de chargeur (`[magazine]`)
+#   - sa précision (`[accuracy]`)
+#   - son skin 3D (`[skin]`) et ses paramètres d'animation (`[animation]`)
+
+id = "fusil_chromatique"
+name = "Fusil Chromatique"
+description = "Le fusil chromatique polyvalent : puissant, précis et doté d'un chargeur de 25 orbes."
+
+[firepower]
+label = "Forte"
+# Dégâts de base (fire damage) modulés selon la zone touchée :
+# - Tête  : -100% PV (élimination immédiate)
+# - Corps : -100% du fire damage (40 PV -> 3 tirs au corps sur un Orc à 100 PV)
+# - Reste : -20% du fire damage (8 PV sur les bras, jambes et extrémités)
+damage = 40.0
+projectile_speed = 50.0
+projectile_radius = 0.20
+
+[fire_rate]
+label = "Moyenne"
+# Nombre de tirs par seconde (4.5 tirs/s = 270 coups/min, cadence moyenne équilibrée)
+rounds_per_second = 4.5
+automatic = true
+
+[magazine]
+# Taille du chargeur : 25 coups
+capacity = 25
+reload_duration_secs = 1.45
+
+[accuracy]
+label = "Bonne"
+# Indice de précision (0.0 à 1.0) et cône de dispersion angulaire en degrés
+rating = 0.88
+base_spread_deg = 0.75
+bloom_per_shot_deg = 0.36
+max_spread_deg = 2.60
+recovery_deg_per_sec = 5.60
+move_penalty_multiplier = 1.25
+air_penalty_multiplier = 1.60
+
+[skin]
+model_path = "models/whimsical_blaster.glb"
+model_scale = 0.30
+viewmodel_offset = [0.30, -0.30, -0.56]
+model_local_offset = [0.0, -0.10, 0.0]
+rotation_y_deg = 180.0
+rainbow_prism = true
+muzzle_ring = true
+
+[skin.hands]
+enabled = true
+right_grip_offset = [0.0, -0.062, -0.010]
+right_grip_euler_deg = [-12.0, -8.0, 6.0]
+grip_half_width = 0.028
+left_grip_offset = [0.0, -0.038, -0.195]
+left_grip_euler_deg = [6.0, 14.0, -10.0]
+forend_half_width = 0.072
+
+[animation]
+equip_duration_secs = 0.38
+recoil_kickback = 0.095
+recoil_lift = 0.020
+recoil_pitch_deg = 9.5
+recoil_recovery_speed = 7.2
+walk_bob_x = 0.014
+walk_bob_y = 0.011
+idle_bob_y = 0.004
+reload_tilt_deg = 32.0
+reload_drop = 0.10
+reload_spin_turns = 1.0
+prism_idle_spin_speed = 2.8
+prism_fire_spin_boost = 11.0

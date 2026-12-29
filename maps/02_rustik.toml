@@ -1,0 +1,1002 @@
+# ==============================================================================
+# Marthor - Définition de carte (Map) : Rustik (128m x 128m)
+# ==============================================================================
+# Bourg fortifié médiéval réaliste utilisant des textures PBR (Diffuse, Normal,
+# ARM) et des modèles 3D glTF 100 % open-source (CC0 1.0 — Poly Haven & Kenney).
+
+id = "rustik"
+name = "Rustik"
+description = "Bourg fortifié médiéval réaliste de 128m x 128m : place de la statue gothique, donjon nord, marché couvert, maisons à colombages, remparts et tours de guet."
+
+# Durée de la partie en secondes (4 minutes = 240 secondes)
+duration_secs = 240.0
+
+# Nombre total d'ennemis répartis aléatoirement sur les 24 points de spawn définis
+enemy_count = 16
+
+# 24 emplacements de spawn ennemi répartis dans les rues, cours, marché et devant le donjon
+enemy_spawn_points = [
+    [-22.0, 0.0, -48.0],
+    [22.0, 0.0, -48.0],
+    [-34.0, 0.0, -44.0],
+    [34.0, 0.0, -44.0],
+    [-18.0, 0.0, -28.0],
+    [18.0, 0.0, -28.0],
+    [0.0, 0.0, -26.0],
+    [-50.0, 0.0, -20.0],
+    [50.0, 0.0, -20.0],
+    [-22.0, 0.0, -18.0],
+    [22.0, 0.0, -18.0],
+    [-42.0, 0.0, -10.0],
+    [42.0, 0.0, -10.0],
+    [-18.0, 0.0, 0.0],
+    [18.0, 0.0, 0.0],
+    [-44.0, 0.0, 10.0],
+    [44.0, 0.0, 10.0],
+    [-22.0, 0.0, 18.0],
+    [22.0, 0.0, 18.0],
+    [-48.0, 0.0, 26.0],
+    [48.0, 0.0, 26.0],
+    [-20.0, 0.0, 32.0],
+    [20.0, 0.0, 32.0],
+    [0.0, 0.0, -17.0],
+]
+
+# Point de respawn du joueur et de son équipe (Cour de la Porte Sud, face au Nord)
+[team_spawn]
+position = [0.0, 0.0, 52.0]
+yaw_degrees = 0.0
+pad_radius = 2.8
+
+[environment]
+half_size = 64.0
+tile_size = 8.0
+sky_color = [0.58, 0.72, 0.86]
+ambient_color = [0.98, 0.92, 0.84]
+ambient_brightness = 540.0
+floor_center_radius = 15.0
+floor_road_half_width = 5.5
+floor_material_a = "grass_cobble"
+floor_material_b = "grass_cobble"
+floor_material_center = "plaza_stone"
+floor_road_material = "cobblestone"
+wall_height = 6.5
+wall_thickness = 2.2
+wall_material = "rampart_stone"
+wall_trim_material = "castle_brick"
+spawn_pad_medieval = true
+
+# Nuages lointains dérivant au-dessus du bourg médiéval
+clouds = [
+    [-48.0, 30.0, -40.0, 6.5, 0.75],
+    [26.0, 34.0, -46.0, 7.8, 0.55],
+    [50.0, 31.5, 18.0, 7.0, 0.65],
+    [-36.0, 36.0, 42.0, 8.2, 0.45],
+    [4.0, 38.0, -8.0, 6.2, 0.80],
+    [-54.0, 33.0, 12.0, 6.8, 0.60],
+]
+
+# ==============================================================================
+# Matériaux PBR open-source (Poly Haven — CC0 1.0)
+# ==============================================================================
+[environment.materials.cobblestone]
+base_color_texture = "textures/medieval/cobblestone_floor_02/diff.jpg"
+normal_map_texture = "textures/medieval/cobblestone_floor_02/nor_gl.jpg"
+arm_texture = "textures/medieval/cobblestone_floor_02/arm.jpg"
+color = [0.96, 0.94, 0.90]
+uv_tile_meters = 3.2
+
+[environment.materials.grass_cobble]
+base_color_texture = "textures/medieval/grassy_cobblestone/diff.jpg"
+normal_map_texture = "textures/medieval/grassy_cobblestone/nor_gl.jpg"
+arm_texture = "textures/medieval/grassy_cobblestone/arm.jpg"
+color = [0.92, 0.95, 0.88]
+uv_tile_meters = 3.6
+
+[environment.materials.plaza_stone]
+base_color_texture = "textures/medieval/monastery_stone_floor/diff.jpg"
+normal_map_texture = "textures/medieval/monastery_stone_floor/nor_gl.jpg"
+arm_texture = "textures/medieval/monastery_stone_floor/arm.jpg"
+color = [0.98, 0.95, 0.90]
+uv_tile_meters = 3.0
+
+[environment.materials.rampart_stone]
+base_color_texture = "textures/medieval/rustic_stone_wall/diff.jpg"
+normal_map_texture = "textures/medieval/rustic_stone_wall/nor_gl.jpg"
+arm_texture = "textures/medieval/rustic_stone_wall/arm.jpg"
+color = [0.94, 0.91, 0.86]
+uv_tile_meters = 3.2
+
+[environment.materials.castle_brick]
+base_color_texture = "textures/medieval/castle_brick_01/diff.jpg"
+normal_map_texture = "textures/medieval/castle_brick_01/nor_gl.jpg"
+arm_texture = "textures/medieval/castle_brick_01/arm.jpg"
+color = [0.95, 0.92, 0.88]
+uv_tile_meters = 2.8
+
+[environment.materials.plaster_wall]
+base_color_texture = "textures/medieval/plastered_stone_wall/diff.jpg"
+normal_map_texture = "textures/medieval/plastered_stone_wall/nor_gl.jpg"
+arm_texture = "textures/medieval/plastered_stone_wall/arm.jpg"
+color = [0.98, 0.94, 0.86]
+uv_tile_meters = 3.0
+
+[environment.materials.timber]
+base_color_texture = "textures/medieval/medieval_wood/diff.jpg"
+normal_map_texture = "textures/medieval/medieval_wood/nor_gl.jpg"
+arm_texture = "textures/medieval/medieval_wood/arm.jpg"
+color = [0.92, 0.86, 0.78]
+uv_tile_meters = 2.4
+
+[environment.materials.slate_roof]
+base_color_texture = "textures/medieval/roof_slates_02/diff.jpg"
+normal_map_texture = "textures/medieval/roof_slates_02/nor_gl.jpg"
+arm_texture = "textures/medieval/roof_slates_02/arm.jpg"
+color = [0.88, 0.90, 0.94]
+uv_tile_meters = 2.8
+
+[environment.materials.clay_roof]
+base_color_texture = "textures/medieval/clay_roof_tiles/diff.jpg"
+normal_map_texture = "textures/medieval/clay_roof_tiles/nor_gl.jpg"
+arm_texture = "textures/medieval/clay_roof_tiles/arm.jpg"
+color = [0.98, 0.92, 0.86]
+uv_tile_meters = 2.6
+
+# ==============================================================================
+# Architecture médiévale & Obstacles 3D
+# ==============================================================================
+# Socle inférieur de la statue gothique centrale
+[[environment.obstacles]]
+center = [0.00, 0.35, 0.00]
+size = [5.80, 0.70, 5.80]
+material = "castle_brick"
+trim_material = "plaza_stone"
+
+# Piédestal supérieur de la statue gothique
+[[environment.obstacles]]
+center = [0.00, 1.05, 0.00]
+size = [3.60, 0.70, 3.60]
+material = "rampart_stone"
+trim_material = "plaza_stone"
+
+[[environment.obstacles]]
+center = [-11.00, 1.80, -11.00]
+size = [1.30, 3.60, 1.30]
+material = "castle_brick"
+trim_material = "rampart_stone"
+
+[[environment.obstacles]]
+center = [-11.00, 1.80, 11.00]
+size = [1.30, 3.60, 1.30]
+material = "castle_brick"
+trim_material = "rampart_stone"
+
+[[environment.obstacles]]
+center = [11.00, 1.80, -11.00]
+size = [1.30, 3.60, 1.30]
+material = "castle_brick"
+trim_material = "rampart_stone"
+
+[[environment.obstacles]]
+center = [11.00, 1.80, 11.00]
+size = [1.30, 3.60, 1.30]
+material = "castle_brick"
+trim_material = "rampart_stone"
+
+# Parapets de la place centrale
+[[environment.obstacles]]
+center = [0.00, 0.65, -13.00]
+size = [6.50, 1.30, 1.10]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [0.00, 0.65, 13.00]
+size = [6.50, 1.30, 1.10]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [-13.00, 0.65, 0.00]
+size = [1.10, 1.30, 6.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [13.00, 0.65, 0.00]
+size = [1.10, 1.30, 6.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+# Tour d'angle (-59, -59)
+[[environment.obstacles]]
+center = [-59.00, 6.00, -59.00]
+size = [9.20, 12.00, 9.20]
+material = "rampart_stone"
+shape = "cylinder"
+
+[[environment.obstacles]]
+center = [-59.00, 14.75, -59.00]
+size = [10.40, 5.50, 10.40]
+material = "slate_roof"
+shape = "cone"
+collidable = false
+
+# Tour d'angle (-59, 59)
+[[environment.obstacles]]
+center = [-59.00, 6.00, 59.00]
+size = [9.20, 12.00, 9.20]
+material = "rampart_stone"
+shape = "cylinder"
+
+[[environment.obstacles]]
+center = [-59.00, 14.75, 59.00]
+size = [10.40, 5.50, 10.40]
+material = "slate_roof"
+shape = "cone"
+collidable = false
+
+# Tour d'angle (59, -59)
+[[environment.obstacles]]
+center = [59.00, 6.00, -59.00]
+size = [9.20, 12.00, 9.20]
+material = "rampart_stone"
+shape = "cylinder"
+
+[[environment.obstacles]]
+center = [59.00, 14.75, -59.00]
+size = [10.40, 5.50, 10.40]
+material = "slate_roof"
+shape = "cone"
+collidable = false
+
+# Tour d'angle (59, 59)
+[[environment.obstacles]]
+center = [59.00, 6.00, 59.00]
+size = [9.20, 12.00, 9.20]
+material = "rampart_stone"
+shape = "cylinder"
+
+[[environment.obstacles]]
+center = [59.00, 14.75, 59.00]
+size = [10.40, 5.50, 10.40]
+material = "slate_roof"
+shape = "cone"
+collidable = false
+
+# Corps principal du Donjon Nord
+[[environment.obstacles]]
+center = [0.00, 5.50, -48.00]
+size = [18.00, 11.00, 12.00]
+material = "castle_brick"
+trim_material = "rampart_stone"
+
+[[environment.obstacles]]
+center = [0.00, 13.20, -48.00]
+size = [19.40, 4.40, 13.20]
+material = "slate_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Tour flanquante du Donjon
+[[environment.obstacles]]
+center = [-11.00, 7.00, -48.00]
+size = [6.60, 14.00, 6.60]
+material = "rampart_stone"
+shape = "cylinder"
+
+[[environment.obstacles]]
+center = [-11.00, 16.25, -48.00]
+size = [7.60, 4.50, 7.60]
+material = "slate_roof"
+shape = "cone"
+collidable = false
+
+# Tour flanquante du Donjon
+[[environment.obstacles]]
+center = [11.00, 7.00, -48.00]
+size = [6.60, 14.00, 6.60]
+material = "rampart_stone"
+shape = "cylinder"
+
+[[environment.obstacles]]
+center = [11.00, 16.25, -48.00]
+size = [7.60, 4.50, 7.60]
+material = "slate_roof"
+shape = "cone"
+collidable = false
+
+# Terrasse avancée du Donjon Nord
+[[environment.obstacles]]
+center = [0.00, 0.80, -38.50]
+size = [16.00, 1.60, 6.50]
+material = "castle_brick"
+trim_material = "plaza_stone"
+
+[[environment.obstacles]]
+center = [-9.40, 0.27, -38.50]
+size = [2.40, 0.54, 4.00]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-11.60, 0.54, -38.50]
+size = [2.20, 1.08, 4.00]
+material = "timber"
+
+[[environment.obstacles]]
+center = [9.40, 0.27, -38.50]
+size = [2.40, 0.54, 4.00]
+material = "timber"
+
+[[environment.obstacles]]
+center = [11.60, 0.54, -38.50]
+size = [2.20, 1.08, 4.00]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-5.20, 2.15, -35.60]
+size = [4.20, 1.10, 0.80]
+material = "rampart_stone"
+
+[[environment.obstacles]]
+center = [5.20, 2.15, -35.60]
+size = [4.20, 1.10, 0.80]
+material = "rampart_stone"
+
+# Tour de la Porte Sud
+[[environment.obstacles]]
+center = [-8.50, 4.50, 59.50]
+size = [5.80, 9.00, 6.40]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [-8.50, 10.60, 59.50]
+size = [6.60, 3.20, 7.20]
+material = "slate_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Tour de la Porte Sud
+[[environment.obstacles]]
+center = [8.50, 4.50, 59.50]
+size = [5.80, 9.00, 6.40]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [8.50, 10.60, 59.50]
+size = [6.60, 3.20, 7.20]
+material = "slate_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Arche de la Porte Sud
+[[environment.obstacles]]
+center = [0.00, 6.20, 59.50]
+size = [11.60, 2.20, 5.20]
+material = "castle_brick"
+trim_material = "timber"
+collidable = false
+
+# Maison Nord-Ouest (Forge)
+[[environment.obstacles]]
+center = [-34.00, 2.75, -26.00]
+size = [12.00, 5.50, 9.00]
+material = "plaster_wall"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [-34.00, 7.20, -26.00]
+size = [13.20, 3.40, 10.20]
+material = "clay_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Cheminée de la Forge
+[[environment.obstacles]]
+center = [-39.20, 5.20, -24.00]
+size = [1.80, 10.40, 1.80]
+material = "castle_brick"
+
+# Pilier de la Halle du Marché
+[[environment.obstacles]]
+center = [-35.00, 2.20, -6.00]
+size = [0.90, 4.40, 0.90]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-35.00, 2.20, 6.00]
+size = [0.90, 4.40, 0.90]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-25.00, 2.20, -6.00]
+size = [0.90, 4.40, 0.90]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-25.00, 2.20, 6.00]
+size = [0.90, 4.40, 0.90]
+material = "timber"
+
+# Toiture de la Halle du Marché
+[[environment.obstacles]]
+center = [-30.00, 5.90, 0.00]
+size = [12.00, 3.00, 14.00]
+material = "clay_roof"
+shape = "pitched_roof"
+yaw_degrees = 90.0
+collidable = false
+
+# Maison à colombages Sud-Ouest
+[[environment.obstacles]]
+center = [-34.00, 2.60, 26.00]
+size = [11.50, 5.20, 9.00]
+material = "plaster_wall"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [-34.00, 6.85, 26.00]
+size = [12.60, 3.30, 10.20]
+material = "clay_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Chemin de ronde Ouest
+[[environment.obstacles]]
+center = [-57.00, 0.80, 0.00]
+size = [6.50, 1.60, 14.00]
+material = "rampart_stone"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [-52.80, 0.27, -4.50]
+size = [2.20, 0.54, 3.60]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-52.80, 0.54, 4.50]
+size = [2.20, 1.08, 3.60]
+material = "timber"
+
+# Manoir Noble Nord-Est
+[[environment.obstacles]]
+center = [34.00, 3.10, -26.00]
+size = [12.50, 6.20, 10.00]
+material = "castle_brick"
+trim_material = "rampart_stone"
+
+[[environment.obstacles]]
+center = [34.00, 8.10, -26.00]
+size = [13.80, 3.80, 11.20]
+material = "slate_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Estrade en bois de la Garde Est
+[[environment.obstacles]]
+center = [29.00, 0.80, 0.00]
+size = [7.00, 1.60, 11.00]
+material = "timber"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [29.00, 0.27, -7.00]
+size = [4.20, 0.54, 2.20]
+material = "timber"
+
+[[environment.obstacles]]
+center = [29.00, 0.54, 7.00]
+size = [4.20, 1.08, 2.20]
+material = "timber"
+
+[[environment.obstacles]]
+center = [25.80, 2.05, 0.00]
+size = [0.70, 0.90, 6.00]
+material = "timber"
+
+# Taverne du Sanglier Sud-Est
+[[environment.obstacles]]
+center = [34.00, 2.70, 25.00]
+size = [12.00, 5.40, 9.00]
+material = "plaster_wall"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [34.00, 7.05, 25.00]
+size = [13.20, 3.30, 10.20]
+material = "clay_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Chemin de ronde Est
+[[environment.obstacles]]
+center = [57.00, 0.80, 0.00]
+size = [6.50, 1.60, 14.00]
+material = "rampart_stone"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [52.80, 0.27, 4.50]
+size = [2.20, 0.54, 3.60]
+material = "timber"
+
+[[environment.obstacles]]
+center = [52.80, 0.54, -4.50]
+size = [2.20, 1.08, 3.60]
+material = "timber"
+
+# Grange Nord-Ouest
+[[environment.obstacles]]
+center = [-46.00, 2.40, -46.00]
+size = [9.50, 4.80, 8.00]
+material = "plaster_wall"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [-46.00, 6.20, -46.00]
+size = [10.60, 2.80, 9.00]
+material = "clay_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Écuries Nord-Est
+[[environment.obstacles]]
+center = [46.00, 2.40, -46.00]
+size = [9.50, 4.80, 8.00]
+material = "plaster_wall"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [46.00, 6.20, -46.00]
+size = [10.60, 2.80, 9.00]
+material = "clay_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Caserne Sud-Ouest
+[[environment.obstacles]]
+center = [-44.00, 2.50, 46.00]
+size = [10.00, 5.00, 8.50]
+material = "castle_brick"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [-44.00, 6.50, 46.00]
+size = [11.20, 3.00, 9.60]
+material = "slate_roof"
+shape = "pitched_roof"
+collidable = false
+
+# Boulangerie Sud-Est
+[[environment.obstacles]]
+center = [44.00, 2.50, 46.00]
+size = [10.00, 5.00, 8.50]
+material = "plaster_wall"
+trim_material = "timber"
+
+[[environment.obstacles]]
+center = [44.00, 6.50, 46.00]
+size = [11.20, 3.00, 9.60]
+material = "clay_roof"
+shape = "pitched_roof"
+collidable = false
+
+[[environment.obstacles]]
+center = [-7.50, 0.72, 32.00]
+size = [1.20, 1.44, 6.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [7.50, 0.72, 32.00]
+size = [1.20, 1.44, 6.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [-16.00, 0.72, 40.00]
+size = [6.00, 1.44, 1.20]
+material = "timber"
+
+[[environment.obstacles]]
+center = [16.00, 0.72, 40.00]
+size = [6.00, 1.44, 1.20]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-8.50, 0.72, -24.00]
+size = [1.20, 1.44, 5.80]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [8.50, 0.72, -24.00]
+size = [1.20, 1.44, 5.80]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [-22.00, 0.72, -14.00]
+size = [5.20, 1.44, 1.10]
+material = "timber"
+
+[[environment.obstacles]]
+center = [22.00, 0.72, -14.00]
+size = [5.20, 1.44, 1.10]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-22.00, 0.72, 14.00]
+size = [5.20, 1.44, 1.10]
+material = "timber"
+
+[[environment.obstacles]]
+center = [22.00, 0.72, 14.00]
+size = [5.20, 1.44, 1.10]
+material = "timber"
+
+[[environment.obstacles]]
+center = [-44.00, 0.72, -14.00]
+size = [1.20, 1.44, 5.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [44.00, 0.72, -14.00]
+size = [1.20, 1.44, 5.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [-44.00, 0.72, 14.00]
+size = [1.20, 1.44, 5.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [44.00, 0.72, 14.00]
+size = [1.20, 1.44, 5.50]
+material = "rampart_stone"
+trim_material = "castle_brick"
+
+[[environment.obstacles]]
+center = [-42.00, 3.40, -62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-42.00, 3.40, 62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-62.50, 3.40, -42.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [62.50, 3.40, -42.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-24.00, 3.40, -62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-24.00, 3.40, 62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-62.50, 3.40, -24.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [62.50, 3.40, -24.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [24.00, 3.40, -62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [24.00, 3.40, 62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-62.50, 3.40, 24.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [62.50, 3.40, 24.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [42.00, 3.40, -62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [42.00, 3.40, 62.50]
+size = [2.40, 6.80, 2.00]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [-62.50, 3.40, 42.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+[[environment.obstacles]]
+center = [62.50, 3.40, 42.00]
+size = [2.00, 6.80, 2.40]
+material = "castle_brick"
+collidable = false
+
+# ==============================================================================
+# Accessoires & Modèles 3D open-source (Poly Haven — CC0 1.0)
+# ==============================================================================
+[[environment.props]]
+model = "models/medieval/gothic_statue/gothic_statue_1k.gltf"
+position = [0.00, 1.40, 0.00]
+scale = 2.10
+collider_size = [1.80, 3.60, 1.80]
+
+[[environment.props]]
+model = "models/medieval/Lantern_01/Lantern_01_1k.gltf"
+position = [-11.00, 3.62, -11.00]
+rotation_degrees = 45.0
+scale = 2.00
+
+[[environment.props]]
+model = "models/medieval/Lantern_01/Lantern_01_1k.gltf"
+position = [11.00, 3.62, -11.00]
+rotation_degrees = -45.0
+scale = 2.00
+
+[[environment.props]]
+model = "models/medieval/Lantern_01/Lantern_01_1k.gltf"
+position = [-11.00, 3.62, 11.00]
+rotation_degrees = 135.0
+scale = 2.00
+
+[[environment.props]]
+model = "models/medieval/Lantern_01/Lantern_01_1k.gltf"
+position = [11.00, 3.62, 11.00]
+rotation_degrees = -135.0
+scale = 2.00
+
+[[environment.props]]
+model = "models/medieval/WoodenTable_01/WoodenTable_01_1k.gltf"
+position = [-32.00, 0.00, -2.50]
+scale = 1.40
+collider_size = [2.50, 0.80, 1.00]
+
+[[environment.props]]
+model = "models/medieval/WoodenTable_01/WoodenTable_01_1k.gltf"
+position = [-28.00, 0.00, 2.50]
+rotation_degrees = 180.0
+scale = 1.40
+collider_size = [2.50, 0.80, 1.00]
+
+[[environment.props]]
+model = "models/medieval/WoodenTable_01/WoodenTable_01_1k.gltf"
+position = [25.50, 0.00, 23.00]
+rotation_degrees = 90.0
+scale = 1.35
+collider_size = [1.00, 0.80, 2.40]
+
+[[environment.props]]
+model = "models/medieval/WoodenTable_01/WoodenTable_01_1k.gltf"
+position = [25.50, 0.00, 27.00]
+rotation_degrees = 90.0
+scale = 1.35
+collider_size = [1.00, 0.80, 2.40]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [-26.20, 0.00, -5.20]
+rotation_degrees = 20.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [-25.10, 0.00, -4.40]
+rotation_degrees = 75.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [26.80, 0.00, 20.20]
+rotation_degrees = 15.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [27.90, 0.00, 20.40]
+rotation_degrees = 110.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [-5.60, 0.00, 48.00]
+rotation_degrees = 30.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [5.60, 0.00, 48.00]
+rotation_degrees = 140.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [-14.00, 0.00, -34.00]
+rotation_degrees = 45.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [14.00, 0.00, -34.00]
+rotation_degrees = 12.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [-27.00, 0.00, -21.00]
+rotation_degrees = 60.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wine_barrel_01/wine_barrel_01_1k.gltf"
+position = [27.00, 0.00, -20.50]
+rotation_degrees = 88.0
+scale = 1.25
+collider_size = [0.95, 1.10, 0.95]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [-34.50, 0.00, 4.60]
+rotation_degrees = 18.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [-34.50, 0.60, 4.60]
+rotation_degrees = 28.0
+scale = 1.50
+collider_size = [1.20, 0.55, 0.70]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [24.00, 0.00, -20.00]
+rotation_degrees = 5.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [6.20, 0.00, 38.00]
+rotation_degrees = 35.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [-6.20, 0.00, 38.00]
+rotation_degrees = -20.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [-15.00, 0.00, 22.00]
+rotation_degrees = 12.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [15.00, 0.00, 22.00]
+rotation_degrees = -15.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [-7.00, 0.00, -33.00]
+rotation_degrees = 42.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+[[environment.props]]
+model = "models/medieval/wooden_crate_01/wooden_crate_01_1k.gltf"
+position = [7.00, 0.00, -33.00]
+rotation_degrees = -38.0
+scale = 1.70
+collider_size = [1.40, 0.65, 0.80]
+
+# ==============================================================================
+# Éclairages locaux (Lanternes & Torches médiévales)
+# ==============================================================================
+[[environment.lights]]
+position = [-11.00, 4.30, -11.00]
+color = [1.00, 0.72, 0.36]
+intensity = 360000.0
+range = 22.0
+
+[[environment.lights]]
+position = [11.00, 4.30, -11.00]
+color = [1.00, 0.72, 0.36]
+intensity = 360000.0
+range = 22.0
+
+[[environment.lights]]
+position = [-11.00, 4.30, 11.00]
+color = [1.00, 0.72, 0.36]
+intensity = 360000.0
+range = 22.0
+
+[[environment.lights]]
+position = [11.00, 4.30, 11.00]
+color = [1.00, 0.72, 0.36]
+intensity = 360000.0
+range = 22.0
+
+[[environment.lights]]
+position = [0.00, 5.00, 55.50]
+color = [1.00, 0.74, 0.40]
+intensity = 400000.0
+range = 24.0
+
+[[environment.lights]]
+position = [0.00, 4.20, -35.00]
+color = [1.00, 0.68, 0.32]
+intensity = 420000.0
+range = 26.0
+
+[[environment.lights]]
+position = [-30.00, 4.00, 0.00]
+color = [1.00, 0.74, 0.38]
+intensity = 340000.0
+range = 22.0
+
+[[environment.lights]]
+position = [28.00, 4.00, 24.00]
+color = [1.00, 0.72, 0.36]
+intensity = 340000.0
+range = 22.0

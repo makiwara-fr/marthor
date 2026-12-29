@@ -1,0 +1,9 @@
+# ==============================================================================
+# Marthor - Probabilités d'apparition des items (Loot)
+# ==============================================================================
+# Valeurs entre 0.0 et 1.0. Le reste (1.0 - somme) correspond à aucun item.
+# Si la somme dépasse 1.0, les probabilités sont normalisées proportionnellement.
+
+health_pack_chance = 0.45
+weapon_drop_chance = 0.25
+health_restore_amount = 20

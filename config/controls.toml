@@ -1,0 +1,50 @@
+# ==============================================================================
+# Marthor - Configuration Clavier & Souris (Standard International)
+# ==============================================================================
+#
+# Ce jeu suit le standard international moderne (W3C KeyboardEvent.code / scancodes
+# physiques) afin que la position physique des touches soit identique sur tous les
+# claviers (ZQSD en AZERTY, WASD en QWERTY/QWERTZ, etc.).
+#
+# Modes d'entrée (`input_mode`) :
+#   - "physical" (recommandé) : utilise la position physique standard (W=Z sur AZERTY,
+#                               A=Q sur AZERTY) pour un confort immédiat sans remappage.
+#   - "logical"               : interprète les noms de touches tels qu'imprimés sur votre
+#                               disposition (ex: "Z", "Q", "S", "D" pour AZERTY).
+#
+# Pré-réglages de disposition (`layout_preset`) :
+#   - "azerty"  (Français / Belge : ZQSD)
+#   - "qwerty"  (International / US / UK : WASD)
+#   - "qwertz"  (Allemand / Suisse : WASD)
+#   - "colemak" (WARS)
+#   - "custom"  (utilise directement les touches définies dans [bindings])
+#
+# Note : Si `layout_preset` n'est pas "custom", les touches de déplacement par défaut
+# de ce pré-réglage sont appliquées et affichées dans l'interface (HUD).
+# Passez `layout_preset = "custom"` pour personnaliser librement chaque touche.
+
+[general]
+input_mode = "physical"
+layout_preset = "azerty"
+allow_arrow_keys = true
+
+[mouse]
+sensitivity = 0.16        # Sensibilité de la souris (0.02 à 2.0)
+invert_y = false          # Inverser l'axe vertical
+fire_button = "Left"      # "Left", "Right" ou "Middle"
+aim_button = "Right"      # Visée Red Dot / ADS ("Right", "Left" ou "Middle")
+
+[bindings]
+# Touches personnalisées (utilisées directement si layout_preset = "custom",
+# ou pour les actions hors déplacement comme sauter, sprinter, pause, etc.)
+move_forward = "Z"
+move_backward = "S"
+move_left = "Q"
+move_right = "D"
+jump = "Space"
+sprint = "ShiftLeft"
+reload_weapon = "R"
+pause = "Escape"
+toggle_fullscreen = "F11"
+toggle_mute = "M"
+reload_config = "F5"

@@ -1,0 +1,101 @@
+# ==============================================================================
+# Marthor - Définition d'arme : HK416F (Fusil d'assaut réglementaire + Red Dot)
+# ==============================================================================
+
+id = "hk416f"
+name = "HK416F"
+description = "Fusil d'assaut HK416F équipé d'une optique point rouge (Red Dot) et d'un chargeur STANAG de 30 coups. Très précis en visée Red Dot, mais sa précision se dégrade si la cadence de tir soutenue est trop élevée."
+
+[firepower]
+label = "Forte"
+# Dégâts de base (fire damage) modulés selon la zone touchée :
+# - Tête  : -100% PV (élimination immédiate)
+# - Corps : -100% du fire damage (42 PV -> 3 tirs au corps sur un Orc à 100 PV)
+# - Reste : -20% du fire damage (8.4 PV sur les bras, jambes et extrémités)
+damage = 42.0
+projectile_speed = 78.0
+projectile_radius = 0.14
+
+[fire_rate]
+label = "Moyenne"
+# Cadence de tir moyenne maîtrisable (5.8 tirs/s = ~348 coups/min en gameplay)
+rounds_per_second = 5.8
+automatic = true
+
+[magazine]
+# Chargeur courbe STANAG de 30 cartouches
+capacity = 30
+reload_duration_secs = 2.05
+
+[accuracy]
+label = "Bonne"
+ads_label = "Excellente"
+# Indice de précision : "Bonne" au jugé (0.86), "Excellente" en visée Red Dot (0.98)
+rating = 0.86
+ads_rating = 0.98
+base_spread_deg = 0.82
+ads_base_spread_deg = 0.08
+bloom_per_shot_deg = 0.34
+ads_bloom_multiplier = 0.68
+max_spread_deg = 4.40
+ads_max_spread_deg = 2.65
+recovery_deg_per_sec = 3.25
+# Dégradation progressive lorsque le rythme de tir est trop élevé :
+# Si l'intervalle entre les tirs est inférieur à 0.24s (> ~4 tirs/s), le stress de cadence
+# s'accumule et amplifie la dispersion tir après tir jusqu'à relâchement de la détente.
+bloom_recovery_delay_secs = 0.24
+cadence_stress_per_shot = 0.38
+cadence_stress_decay_per_sec = 1.35
+cadence_bloom_escalation = 0.92
+move_penalty_multiplier = 1.30
+air_penalty_multiplier = 1.75
+
+[ads]
+enabled = true
+# Léger zoom optique au clic droit (75° -> ~58.5°) et alignement exact sur le point rouge 3D
+zoom_fov_multiplier = 0.78
+viewmodel_offset = [0.0, -0.078, -0.19]
+transition_speed = 11.5
+recoil_multiplier = 0.44
+sway_multiplier = 0.15
+move_speed_multiplier = 0.82
+red_dot_reticle = true
+
+[skin]
+model_path = "models/hk416f.glb"
+model_scale = 1.0
+viewmodel_offset = [0.22, -0.182, -0.42]
+model_local_offset = [0.0, 0.0, 0.0]
+rotation_y_deg = 0.0
+rainbow_prism = false
+muzzle_ring = false
+realistic_muzzle_flash = true
+muzzle_offset = [0.0, 0.0, -0.54]
+
+[skin.hands]
+enabled = true
+right_grip_offset = [0.0, -0.068, 0.056]
+right_grip_euler_deg = [-14.0, -7.0, 5.0]
+grip_half_width = 0.017
+left_grip_offset = [0.0, -0.050, -0.235]
+left_grip_euler_deg = [7.0, 12.0, -8.0]
+forend_half_width = 0.029
+
+[animation]
+reload_style = "tactical"
+sound_style = "tactical_rifle"
+equip_duration_secs = 0.42
+recoil_kickback = 0.056
+recoil_lift = 0.009
+recoil_pitch_deg = 4.8
+recoil_recovery_speed = 10.5
+camera_recoil_pitch_deg = 0.36
+camera_recoil_yaw_deg = 0.16
+walk_bob_x = 0.011
+walk_bob_y = 0.0085
+idle_bob_y = 0.0024
+reload_tilt_deg = 24.0
+reload_drop = 0.055
+reload_spin_turns = 0.0
+prism_idle_spin_speed = 0.0
+prism_fire_spin_boost = 0.0

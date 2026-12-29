@@ -1,3 +1,4 @@
+mod alpine_scenery;
 mod audio;
 mod config;
 mod effects;
@@ -15,6 +16,7 @@ use bevy::asset::AssetPlugin;
 use bevy::prelude::*;
 use bevy::window::{Window, WindowPlugin, WindowResolution};
 
+use alpine_scenery::ProceduralSceneryCache;
 use audio::SoundEngine;
 use config::{ControlsConfig, LogicalKeyState, VideoAudioConfig, update_logical_key_state};
 use effects::{EffectAssets, update_effects};
@@ -29,7 +31,9 @@ use hud::{
     update_hud_vitals,
 };
 use loot::{LootDropProbabilities, setup_loot_assets, update_loot_items};
-use map::{MapCatalog, animate_arena_scenery, setup_initial_map_preview};
+use map::{
+    MapCatalog, animate_arena_scenery, setup_initial_map_preview, sync_initial_sky_and_fog,
+};
 use player::{
     GameState, MatchSession, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage,
     handle_pause_and_shortcuts, player_look, player_move, spawn_player,
@@ -106,6 +110,7 @@ fn main() {
         .init_resource::<LogicalKeyState>()
         .init_resource::<MatchSession>()
         .init_resource::<ToastMessage>()
+        .init_resource::<ProceduralSceneryCache>()
         .add_systems(
             Startup,
             (
@@ -113,6 +118,7 @@ fn main() {
                 setup_loot_assets,
                 setup_initial_map_preview,
                 spawn_player,
+                sync_initial_sky_and_fog,
                 setup_enemy_assets,
                 setup_hud,
             )

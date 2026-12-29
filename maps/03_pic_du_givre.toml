@@ -7,7 +7,7 @@
 
 id = "pic_du_givre"
 name = "Pic du Givre"
-description = "Station alpine enneigée de 144m x 144m cernée de sommets glacés : sanctuaire de cristal, refuge du sommet, chalets alpins, sapins enneigés et flocons animés."
+description = "Station alpine enneigée HD de 144m x 144m cernée de pics rocheux : ciel atmosphérique et halo solaire, textures PBR fines, taillis givrés, herbes enneigées et plaques de neige aléatoires."
 
 # Durée de la partie en secondes (4 minutes 30 = 270 secondes)
 duration_secs = 270.0
@@ -54,9 +54,9 @@ pad_radius = 2.8
 [environment]
 half_size = 72.0
 tile_size = 8.0
-sky_color = [0.66, 0.82, 0.96]
-ambient_color = [0.88, 0.94, 1.00]
-ambient_brightness = 640.0
+sky_color = [0.76, 0.87, 0.97]
+ambient_color = [0.84, 0.92, 1.00]
+ambient_brightness = 560.0
 floor_center_radius = 12.0
 floor_road_half_width = 4.2
 floor_material_a = "snow_a"
@@ -71,114 +71,181 @@ spawn_pad_medieval = false
 central_crystal_pos = [0.0, 2.7, 0.0]
 snowfall_count = 520
 
-# Nuages d'altitude dérivant au-dessus des sommets enneigés
+# Nuages alpins multi-strates (lenticulaires d'altitude et bancs de cumulus dérivant sur les cimes)
 clouds = [
-    [-57.00, 27.00, -48.00, 6.20, 0.70],
-    [33.00, 31.00, -57.00, 7.20, 0.55],
-    [60.00, 28.50, 24.00, 6.50, 0.65],
-    [-45.00, 33.00, 51.00, 7.60, 0.48],
-    [6.00, 34.50, -9.00, 5.80, 0.80],
-    [-66.00, 29.50, 12.00, 6.40, 0.60],
+    [-64.00, 29.50, -52.00, 6.40, 0.68],
+    [36.00, 32.50, -60.00, 7.40, 0.54],
+    [62.00, 30.00, 24.00, 6.70, 0.64],
+    [-46.00, 34.50, 52.00, 7.80, 0.48],
+    [8.00, 36.00, -10.00, 6.00, 0.78],
+    [-68.00, 31.00, 14.00, 6.60, 0.58],
+    [-110.00, 46.00, -95.00, 10.50, 0.40],
+    [95.00, 49.00, -104.00, 11.40, 0.36],
+    [-118.00, 44.00, 64.00, 9.80, 0.44],
+    [114.00, 47.50, 72.00, 10.80, 0.38],
+    [0.00, 53.00, -132.00, 12.20, 0.32],
+    [-24.00, 51.00, 124.00, 11.00, 0.35],
+    [76.00, 41.00, -18.00, 8.60, 0.50],
+    [-82.00, 42.50, -28.00, 8.90, 0.46],
 ]
 
+# Ciel atmosphérique HD (gradient Rayleigh/Mie, soleil d'hiver, parhélie 22°, cirrus et brume de vallée)
+[environment.sky]
+enabled = true
+zenith_color = [0.11, 0.31, 0.67]
+mid_sky_color = [0.39, 0.65, 0.92]
+horizon_color = [0.79, 0.88, 0.97]
+alpenglow_color = [0.99, 0.85, 0.71]
+sun_azimuth_deg = 34.0
+sun_elevation_deg = 25.0
+sun_color = [1.00, 0.96, 0.88]
+sun_illuminance = 16200.0
+cirrus_intensity = 0.76
+sun_halo = true
+fog_enabled = true
+fog_color = [0.79, 0.88, 0.97, 0.82]
+fog_sun_color = [1.00, 0.91, 0.76, 0.58]
+fog_start = 84.0
+fog_end = 290.0
+
+# Éléments naturels HD répartis aléatoirement sur la carte à chaque chargement
+[environment.ground_scatter]
+snow_patches = 92
+ice_patches = 42
+frosted_thickets = 78
+snowy_grasses = 148
+rocky_outcrops = 52
+
 # ==============================================================================
-# Matériaux hivernaux & alpins (Neige, Glace, Granit, Bois de chalet, Sapins)
+# Matériaux PBR haute finesse (Neige cristalline, Glace fracturée, Granit, Bois, Sapins)
 # ==============================================================================
 [environment.materials.snow_a]
-color = [0.94, 0.97, 1.00]
-perceptual_roughness = 0.88
-metallic = 0.0
-uv_tile_meters = 4.0
+base_color_texture = "procedural:fine_snow_diff"
+normal_map_texture = "procedural:fine_snow_nor"
+arm_texture = "procedural:fine_snow_arm"
+color = [0.97, 0.99, 1.00]
+uv_tile_meters = 2.0
 
 [environment.materials.snow_b]
-color = [0.89, 0.94, 0.99]
-perceptual_roughness = 0.90
-metallic = 0.0
-uv_tile_meters = 4.0
+base_color_texture = "procedural:fine_snow_diff"
+normal_map_texture = "procedural:fine_snow_nor"
+arm_texture = "procedural:fine_snow_arm"
+color = [0.93, 0.96, 1.00]
+uv_tile_meters = 1.75
 
 [environment.materials.snow_trim]
-color = [0.97, 0.99, 1.00]
-perceptual_roughness = 0.82
-metallic = 0.0
-uv_tile_meters = 3.0
+base_color_texture = "procedural:fine_snow_diff"
+normal_map_texture = "procedural:fine_snow_nor"
+arm_texture = "procedural:fine_snow_arm"
+color = [0.98, 0.99, 1.00]
+uv_tile_meters = 1.45
 
 [environment.materials.snow_roof]
 base_color_texture = "textures/medieval/roof_slates_02/diff.jpg"
 normal_map_texture = "textures/medieval/roof_slates_02/nor_gl.jpg"
-color = [0.92, 0.96, 1.00]
-perceptual_roughness = 0.78
-uv_tile_meters = 3.0
+arm_texture = "textures/medieval/roof_slates_02/arm.jpg"
+color = [0.91, 0.95, 1.00]
+uv_tile_meters = 1.65
 
 [environment.materials.ice_plaza]
 base_color_texture = "textures/medieval/monastery_stone_floor/diff.jpg"
 normal_map_texture = "textures/medieval/monastery_stone_floor/nor_gl.jpg"
+arm_texture = "textures/medieval/monastery_stone_floor/arm.jpg"
 color = [0.76, 0.91, 0.99]
-perceptual_roughness = 0.24
 metallic = 0.08
-uv_tile_meters = 3.2
+uv_tile_meters = 1.85
 
 [environment.materials.ice_block]
-color = [0.64, 0.88, 0.99]
-perceptual_roughness = 0.18
+base_color_texture = "procedural:glacial_ice_diff"
+normal_map_texture = "procedural:glacial_ice_nor"
+arm_texture = "procedural:glacial_ice_arm"
+color = [0.84, 0.95, 1.00]
 metallic = 0.12
-uv_tile_meters = 2.5
+uv_tile_meters = 1.55
 
 [environment.materials.snow_cobble]
 base_color_texture = "textures/medieval/cobblestone_floor_02/diff.jpg"
 normal_map_texture = "textures/medieval/cobblestone_floor_02/nor_gl.jpg"
-color = [0.84, 0.89, 0.95]
-perceptual_roughness = 0.76
-uv_tile_meters = 3.2
+arm_texture = "textures/medieval/cobblestone_floor_02/arm.jpg"
+color = [0.85, 0.90, 0.96]
+uv_tile_meters = 1.75
 
 [environment.materials.alpine_stone]
 base_color_texture = "textures/medieval/rustic_stone_wall/diff.jpg"
 normal_map_texture = "textures/medieval/rustic_stone_wall/nor_gl.jpg"
 arm_texture = "textures/medieval/rustic_stone_wall/arm.jpg"
-color = [0.78, 0.82, 0.88]
-uv_tile_meters = 3.4
+color = [0.80, 0.84, 0.90]
+uv_tile_meters = 1.80
+
+[environment.materials.granite_boulder]
+base_color_texture = "procedural:alpine_granite_diff"
+normal_map_texture = "procedural:alpine_granite_nor"
+arm_texture = "procedural:alpine_granite_arm"
+color = [0.86, 0.90, 0.96]
+uv_tile_meters = 1.65
 
 [environment.materials.mountain_rock]
-base_color_texture = "textures/medieval/rustic_stone_wall/diff.jpg"
-normal_map_texture = "textures/medieval/rustic_stone_wall/nor_gl.jpg"
-color = [0.54, 0.60, 0.70]
-perceptual_roughness = 0.92
-uv_tile_meters = 6.0
+base_color_texture = "procedural:alpine_granite_diff"
+normal_map_texture = "procedural:alpine_granite_nor"
+arm_texture = "procedural:alpine_granite_arm"
+color = [0.74, 0.80, 0.89]
+uv_tile_meters = 14.0
 
 [environment.materials.mountain_snow]
-color = [0.95, 0.98, 1.00]
-perceptual_roughness = 0.85
-metallic = 0.0
-uv_tile_meters = 6.0
+base_color_texture = "procedural:fine_snow_diff"
+normal_map_texture = "procedural:fine_snow_nor"
+arm_texture = "procedural:fine_snow_arm"
+color = [0.97, 0.99, 1.00]
+uv_tile_meters = 10.0
 
 [environment.materials.chalet_wood]
 base_color_texture = "textures/medieval/medieval_wood/diff.jpg"
 normal_map_texture = "textures/medieval/medieval_wood/nor_gl.jpg"
 arm_texture = "textures/medieval/medieval_wood/arm.jpg"
-color = [0.88, 0.74, 0.60]
-uv_tile_meters = 2.4
+color = [0.88, 0.73, 0.58]
+uv_tile_meters = 1.45
 
 [environment.materials.chalet_plaster]
 base_color_texture = "textures/medieval/plastered_stone_wall/diff.jpg"
 normal_map_texture = "textures/medieval/plastered_stone_wall/nor_gl.jpg"
 arm_texture = "textures/medieval/plastered_stone_wall/arm.jpg"
 color = [0.95, 0.94, 0.92]
-uv_tile_meters = 3.0
+uv_tile_meters = 1.75
+
+[environment.materials.chalet_brick]
+base_color_texture = "textures/medieval/castle_brick_01/diff.jpg"
+normal_map_texture = "textures/medieval/castle_brick_01/nor_gl.jpg"
+arm_texture = "textures/medieval/castle_brick_01/arm.jpg"
+color = [0.84, 0.80, 0.78]
+uv_tile_meters = 1.55
+
+[environment.materials.chalet_window]
+color = [1.00, 0.84, 0.52]
+emissive = [2.10, 1.28, 0.46]
+perceptual_roughness = 0.20
+metallic = 0.05
+uv_tile_meters = 1.0
 
 [environment.materials.pine_trunk]
-base_color_texture = "textures/medieval/medieval_wood/diff.jpg"
-color = [0.46, 0.32, 0.22]
-perceptual_roughness = 0.92
-uv_tile_meters = 2.0
+base_color_texture = "procedural:pine_bark_diff"
+normal_map_texture = "procedural:pine_bark_nor"
+arm_texture = "procedural:pine_bark_arm"
+color = [0.92, 0.86, 0.82]
+uv_tile_meters = 0.85
 
 [environment.materials.pine_green]
-color = [0.16, 0.38, 0.28]
-perceptual_roughness = 0.86
-uv_tile_meters = 2.5
+base_color_texture = "procedural:pine_needles_diff"
+normal_map_texture = "procedural:pine_needles_nor"
+arm_texture = "procedural:pine_needles_arm"
+color = [0.86, 0.95, 0.90]
+uv_tile_meters = 1.15
 
 [environment.materials.pine_frost]
-color = [0.28, 0.50, 0.44]
-perceptual_roughness = 0.84
-uv_tile_meters = 2.5
+base_color_texture = "procedural:pine_needles_diff"
+normal_map_texture = "procedural:pine_needles_nor"
+arm_texture = "procedural:pine_needles_arm"
+color = [0.95, 0.99, 1.00]
+uv_tile_meters = 1.05
 
 # ==============================================================================
 # 1. Sanctuaire de Glace central (Socle du Cristal + 4 Piliers + Parapets)
@@ -491,38 +558,42 @@ trim_material = "snow_trim"
 center = [-27.75, 0.68, 24.00]
 size = [4.20, 1.36, 1.20]
 material = "snow_a"
-trim_material = "snow_trim"
+shape = "snow_drift"
 
 [[environment.obstacles]]
 center = [27.75, 0.68, 24.00]
 size = [4.20, 1.36, 1.20]
 material = "snow_a"
-trim_material = "snow_trim"
+shape = "snow_drift"
 
-# Gros rochers de granit enneigés dans les coins
+# Gros rochers de granit sculptés et enneigés dans les coins
 [[environment.obstacles]]
 center = [-58.50, 1.40, -55.50]
 size = [5.20, 2.80, 4.60]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [58.50, 1.40, -55.50]
 size = [5.20, 2.80, 4.60]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [-58.50, 1.30, 54.00]
 size = [4.80, 2.60, 4.40]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [58.50, 1.30, 54.00]
 size = [4.80, 2.60, 4.40]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 # ==============================================================================
 # 7. Forêt de Sapins Enneigés (Tronc cylindrique + 3 étages coniques enneigés)
@@ -538,21 +609,21 @@ shape = "cylinder"
 center = [-63.00, 2.90, -42.00]
 size = [3.80, 2.80, 3.80]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-63.00, 4.60, -42.00]
 size = [2.90, 2.50, 2.90]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-63.00, 6.10, -42.00]
 size = [1.80, 1.90, 1.80]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 2 (42, -28)
@@ -566,21 +637,21 @@ shape = "cylinder"
 center = [63.00, 2.90, -42.00]
 size = [3.80, 2.80, 3.80]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [63.00, 4.60, -42.00]
 size = [2.90, 2.50, 2.90]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [63.00, 6.10, -42.00]
 size = [1.80, 1.90, 1.80]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 3 (-21, -41)
@@ -594,21 +665,21 @@ shape = "cylinder"
 center = [-31.50, 3.10, -61.50]
 size = [4.20, 3.10, 4.20]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-31.50, 5.00, -61.50]
 size = [3.10, 2.70, 3.10]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-31.50, 6.60, -61.50]
 size = [1.90, 2.00, 1.90]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 4 (21, -41)
@@ -622,21 +693,21 @@ shape = "cylinder"
 center = [31.50, 3.10, -61.50]
 size = [4.20, 3.10, 4.20]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [31.50, 5.00, -61.50]
 size = [3.10, 2.70, 3.10]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [31.50, 6.60, -61.50]
 size = [1.90, 2.00, 1.90]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 5 (-42, 28)
@@ -650,21 +721,21 @@ shape = "cylinder"
 center = [-63.00, 2.90, 42.00]
 size = [3.80, 2.80, 3.80]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-63.00, 4.60, 42.00]
 size = [2.90, 2.50, 2.90]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-63.00, 6.10, 42.00]
 size = [1.80, 1.90, 1.80]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 6 (42, 28)
@@ -678,21 +749,21 @@ shape = "cylinder"
 center = [63.00, 2.90, 42.00]
 size = [3.80, 2.80, 3.80]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [63.00, 4.60, 42.00]
 size = [2.90, 2.50, 2.90]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [63.00, 6.10, 42.00]
 size = [1.80, 1.90, 1.80]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 7 (-20, 38)
@@ -706,21 +777,21 @@ shape = "cylinder"
 center = [-30.00, 3.00, 57.00]
 size = [4.00, 2.90, 4.00]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-30.00, 4.80, 57.00]
 size = [3.00, 2.60, 3.00]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-30.00, 6.35, 57.00]
 size = [1.85, 1.95, 1.85]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 8 (20, 38)
@@ -734,21 +805,21 @@ shape = "cylinder"
 center = [30.00, 3.00, 57.00]
 size = [4.00, 2.90, 4.00]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [30.00, 4.80, 57.00]
 size = [3.00, 2.60, 3.00]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [30.00, 6.35, 57.00]
 size = [1.85, 1.95, 1.85]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 9 (-33, -27)
@@ -762,21 +833,21 @@ shape = "cylinder"
 center = [-49.50, 2.55, -40.50]
 size = [3.30, 2.40, 3.30]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-49.50, 4.05, -40.50]
 size = [2.50, 2.15, 2.50]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-49.50, 5.35, -40.50]
 size = [1.55, 1.65, 1.55]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 10 (33, -27)
@@ -790,21 +861,21 @@ shape = "cylinder"
 center = [49.50, 2.55, -40.50]
 size = [3.30, 2.40, 3.30]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [49.50, 4.05, -40.50]
 size = [2.50, 2.15, 2.50]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [49.50, 5.35, -40.50]
 size = [1.55, 1.65, 1.55]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 11 (-30, 30)
@@ -818,21 +889,21 @@ shape = "cylinder"
 center = [-45.00, 2.55, 45.00]
 size = [3.40, 2.45, 3.40]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-45.00, 4.10, 45.00]
 size = [2.55, 2.20, 2.55]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-45.00, 5.45, 45.00]
 size = [1.60, 1.70, 1.60]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # Sapin 12 (30, 30)
@@ -846,200 +917,177 @@ shape = "cylinder"
 center = [45.00, 2.55, 45.00]
 size = [3.40, 2.45, 3.40]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [45.00, 4.10, 45.00]
 size = [2.55, 2.20, 2.55]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [45.00, 5.45, 45.00]
 size = [1.60, 1.70, 1.60]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # ==============================================================================
-# 8. Panorama 360° de Sommets Montagneux Enneigés (Hors arène, décoratif)
+# 8. Panorama 360° de Pics Alpins Sculptés (Arêtes rocheuses & couloirs enneigés)
 # ==============================================================================
 # Grand Pic Nord (le plus haut sommet derrière le Refuge)
 [[environment.obstacles]]
-center = [0.00, 27.50, -114.00]
-size = [67.50, 57.50, 67.50]
+center = [0.00, 31.00, -118.00]
+size = [76.00, 66.00, 72.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [0.00, 43.88, -114.00]
-size = [31.25, 25.62, 31.25]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Sommet Nord-Ouest
 [[environment.obstacles]]
-center = [-66.00, 22.50, -108.00]
-size = [57.50, 47.50, 57.50]
+center = [-68.00, 25.50, -110.00]
+size = [64.00, 55.00, 60.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [-66.00, 36.12, -108.00]
-size = [26.88, 21.25, 26.88]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Sommet Nord-Est
 [[environment.obstacles]]
-center = [66.00, 23.75, -108.00]
-size = [60.00, 50.00, 60.00]
+center = [68.00, 27.00, -110.00]
+size = [66.00, 58.00, 62.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [66.00, 38.00, -108.00]
-size = [28.00, 22.25, 28.00]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Sommet Angle Nord-Ouest
 [[environment.obstacles]]
-center = [-108.00, 20.62, -72.00]
-size = [52.50, 43.75, 52.50]
+center = [-110.00, 23.50, -74.00]
+size = [58.00, 51.00, 56.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [-108.00, 33.12, -72.00]
-size = [24.75, 19.50, 24.75]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Sommet Angle Nord-Est
 [[environment.obstacles]]
-center = [108.00, 21.25, -69.00]
-size = [55.00, 45.00, 55.00]
+center = [110.00, 24.50, -70.00]
+size = [60.00, 53.00, 58.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [108.00, 34.12, -69.00]
-size = [25.75, 20.00, 25.75]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Chaîne Ouest
 [[environment.obstacles]]
-center = [-114.00, 24.38, -9.00]
-size = [60.00, 51.25, 60.00]
+center = [-116.00, 27.50, -9.00]
+size = [66.00, 59.00, 64.00]
 material = "mountain_rock"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 [[environment.obstacles]]
-center = [-114.00, 39.00, -9.00]
-size = [28.25, 22.75, 28.25]
-material = "mountain_snow"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [-109.50, 19.38, 54.00]
-size = [52.50, 41.25, 52.50]
+center = [-111.00, 22.50, 55.00]
+size = [58.00, 49.00, 56.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [-109.50, 31.12, 54.00]
-size = [24.50, 18.50, 24.50]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Chaîne Est
 [[environment.obstacles]]
-center = [114.00, 25.00, 6.00]
-size = [62.50, 52.50, 62.50]
+center = [116.00, 28.50, 6.00]
+size = [68.00, 61.00, 65.00]
 material = "mountain_rock"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 [[environment.obstacles]]
-center = [114.00, 40.00, 6.00]
-size = [29.25, 23.25, 29.25]
-material = "mountain_snow"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [109.50, 20.00, 60.00]
-size = [52.50, 42.50, 52.50]
+center = [111.00, 23.00, 61.00]
+size = [58.00, 50.00, 56.00]
 material = "mountain_rock"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [109.50, 32.12, 60.00]
-size = [24.75, 19.00, 24.75]
-material = "mountain_snow"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # Chaîne Sud (derrière le Poste du Col Sud)
 [[environment.obstacles]]
-center = [-63.00, 21.88, 108.00]
-size = [57.50, 46.25, 57.50]
+center = [-64.00, 24.50, 110.00]
+size = [63.00, 53.00, 60.00]
 material = "mountain_rock"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 [[environment.obstacles]]
-center = [-63.00, 35.12, 108.00]
-size = [26.75, 20.62, 26.75]
-material = "mountain_snow"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [6.00, 24.38, 114.00]
-size = [62.50, 51.25, 62.50]
+center = [6.00, 27.50, 116.00]
+size = [68.00, 59.00, 64.00]
 material = "mountain_rock"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 [[environment.obstacles]]
-center = [6.00, 39.00, 114.00]
-size = [29.00, 22.75, 29.00]
-material = "mountain_snow"
-shape = "cone"
-collidable = false
-
-[[environment.obstacles]]
-center = [66.00, 21.25, 108.00]
-size = [55.00, 45.00, 55.00]
+center = [68.00, 24.00, 110.00]
+size = [61.00, 52.00, 58.00]
 material = "mountain_rock"
-shape = "cone"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
+collidable = false
+
+# Second rideau de hauts massifs alpins lointains (profondeur d'horizon)
+[[environment.obstacles]]
+center = [-42.00, 44.00, -182.00]
+size = [112.00, 94.00, 98.00]
+material = "mountain_rock"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 [[environment.obstacles]]
-center = [66.00, 34.12, 108.00]
-size = [25.75, 20.00, 25.75]
-material = "mountain_snow"
-shape = "cone"
+center = [52.00, 42.00, -176.00]
+size = [106.00, 90.00, 96.00]
+material = "mountain_rock"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
+collidable = false
+
+[[environment.obstacles]]
+center = [-176.00, 39.00, -42.00]
+size = [98.00, 84.00, 104.00]
+material = "mountain_rock"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
+collidable = false
+
+[[environment.obstacles]]
+center = [178.00, 41.00, -34.00]
+size = [102.00, 88.00, 106.00]
+material = "mountain_rock"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
+collidable = false
+
+[[environment.obstacles]]
+center = [-168.00, 36.00, 118.00]
+size = [96.00, 78.00, 94.00]
+material = "mountain_rock"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
+collidable = false
+
+[[environment.obstacles]]
+center = [168.00, 37.00, 122.00]
+size = [98.00, 80.00, 96.00]
+material = "mountain_rock"
+trim_material = "mountain_snow"
+shape = "alpine_peak"
 collidable = false
 
 # ==============================================================================
@@ -1116,11 +1164,13 @@ trim_material = "snow_trim"
 center = [18.00, 0.68, 20.00]
 size = [4.20, 1.36, 1.20]
 material = "snow_a"
+shape = "snow_drift"
 
 [[environment.obstacles]]
 center = [-18.00, 0.68, 20.00]
 size = [4.20, 1.36, 1.20]
 material = "snow_a"
+shape = "snow_drift"
 
 [[environment.obstacles]]
 center = [0.00, 0.70, 26.00]
@@ -1140,54 +1190,62 @@ size = [1.30, 1.44, 4.60]
 material = "ice_block"
 trim_material = "snow_trim"
 
-# Gros rochers alpins de la couronne extérieure
+# Gros rochers alpins sculptés de la couronne extérieure
 [[environment.obstacles]]
 center = [64.00, 1.20, -14.00]
 size = [4.60, 2.40, 4.20]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [-64.00, 1.20, -14.00]
 size = [4.60, 2.40, 4.20]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [64.00, 1.10, 16.00]
 size = [4.40, 2.20, 4.00]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [-64.00, 1.10, 16.00]
 size = [4.40, 2.20, 4.00]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [40.00, 1.30, -64.00]
 size = [5.00, 2.60, 4.40]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [-40.00, 1.30, -64.00]
 size = [5.00, 2.60, 4.40]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [44.00, 1.20, 64.00]
 size = [4.80, 2.40, 4.20]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 [[environment.obstacles]]
 center = [-44.00, 1.20, 64.00]
 size = [4.80, 2.40, 4.20]
-material = "alpine_stone"
+material = "granite_boulder"
 trim_material = "snow_trim"
+shape = "rock_boulder"
 
 # Bosquets de sapins enneigés des nouvelles zones
 [[environment.obstacles]]
@@ -1200,21 +1258,21 @@ shape = "cylinder"
 center = [14.00, 2.97, -66.00]
 size = [3.96, 2.86, 3.96]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [14.00, 4.73, -66.00]
 size = [2.97, 2.53, 2.97]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [14.00, 6.27, -66.00]
 size = [1.87, 1.98, 1.87]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1227,21 +1285,21 @@ shape = "cylinder"
 center = [-14.00, 2.97, -66.00]
 size = [3.96, 2.86, 3.96]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-14.00, 4.73, -66.00]
 size = [2.97, 2.53, 2.97]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-14.00, 6.27, -66.00]
 size = [1.87, 1.98, 1.87]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1254,21 +1312,21 @@ shape = "cylinder"
 center = [48.00, 2.70, -64.00]
 size = [3.60, 2.60, 3.60]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [48.00, 4.30, -64.00]
 size = [2.70, 2.30, 2.70]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [48.00, 5.70, -64.00]
 size = [1.70, 1.80, 1.70]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1281,21 +1339,21 @@ shape = "cylinder"
 center = [-48.00, 2.70, -64.00]
 size = [3.60, 2.60, 3.60]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-48.00, 4.30, -64.00]
 size = [2.70, 2.30, 2.70]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-48.00, 5.70, -64.00]
 size = [1.70, 1.80, 1.70]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1308,21 +1366,21 @@ shape = "cylinder"
 center = [66.00, 3.24, -64.00]
 size = [4.32, 3.12, 4.32]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 5.16, -64.00]
 size = [3.24, 2.76, 3.24]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 6.84, -64.00]
 size = [2.04, 2.16, 2.04]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1335,21 +1393,21 @@ shape = "cylinder"
 center = [-66.00, 3.24, -64.00]
 size = [4.32, 3.12, 4.32]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 5.16, -64.00]
 size = [3.24, 2.76, 3.24]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 6.84, -64.00]
 size = [2.04, 2.16, 2.04]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1362,21 +1420,21 @@ shape = "cylinder"
 center = [66.00, 3.10, 64.00]
 size = [4.14, 2.99, 4.14]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 4.94, 64.00]
 size = [3.10, 2.64, 3.10]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 6.55, 64.00]
 size = [1.95, 2.07, 1.95]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1389,21 +1447,21 @@ shape = "cylinder"
 center = [-66.00, 3.10, 64.00]
 size = [4.14, 2.99, 4.14]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 4.94, 64.00]
 size = [3.10, 2.64, 3.10]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 6.55, 64.00]
 size = [1.95, 2.07, 1.95]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1416,21 +1474,21 @@ shape = "cylinder"
 center = [52.00, 2.56, 64.00]
 size = [3.42, 2.47, 3.42]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [52.00, 4.08, 64.00]
 size = [2.56, 2.18, 2.56]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [52.00, 5.42, 64.00]
 size = [1.61, 1.71, 1.61]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1443,21 +1501,21 @@ shape = "cylinder"
 center = [-52.00, 2.56, 64.00]
 size = [3.42, 2.47, 3.42]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-52.00, 4.08, 64.00]
 size = [2.56, 2.18, 2.56]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-52.00, 5.42, 64.00]
 size = [1.61, 1.71, 1.61]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1470,21 +1528,21 @@ shape = "cylinder"
 center = [66.00, 2.84, -30.00]
 size = [3.78, 2.73, 3.78]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 4.51, -30.00]
 size = [2.84, 2.42, 2.84]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 5.99, -30.00]
 size = [1.78, 1.89, 1.78]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1497,21 +1555,21 @@ shape = "cylinder"
 center = [-66.00, 2.84, -30.00]
 size = [3.78, 2.73, 3.78]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 4.51, -30.00]
 size = [2.84, 2.42, 2.84]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 5.99, -30.00]
 size = [1.78, 1.89, 1.78]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1524,21 +1582,21 @@ shape = "cylinder"
 center = [66.00, 2.70, 28.00]
 size = [3.60, 2.60, 3.60]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 4.30, 28.00]
 size = [2.70, 2.30, 2.70]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [66.00, 5.70, 28.00]
 size = [1.70, 1.80, 1.70]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1551,21 +1609,21 @@ shape = "cylinder"
 center = [-66.00, 2.70, 28.00]
 size = [3.60, 2.60, 3.60]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 4.30, 28.00]
 size = [2.70, 2.30, 2.70]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-66.00, 5.70, 28.00]
 size = [1.70, 1.80, 1.70]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1578,21 +1636,21 @@ shape = "cylinder"
 center = [30.00, 2.43, -36.00]
 size = [3.24, 2.34, 3.24]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [30.00, 3.87, -36.00]
 size = [2.43, 2.07, 2.43]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [30.00, 5.13, -36.00]
 size = [1.53, 1.62, 1.53]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1605,21 +1663,21 @@ shape = "cylinder"
 center = [-30.00, 2.43, -36.00]
 size = [3.24, 2.34, 3.24]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-30.00, 3.87, -36.00]
 size = [2.43, 2.07, 2.43]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-30.00, 5.13, -36.00]
 size = [1.53, 1.62, 1.53]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1632,21 +1690,21 @@ shape = "cylinder"
 center = [20.00, 2.29, 30.00]
 size = [3.06, 2.21, 3.06]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [20.00, 3.65, 30.00]
 size = [2.29, 1.95, 2.29]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [20.00, 4.84, 30.00]
 size = [1.44, 1.53, 1.44]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1659,21 +1717,21 @@ shape = "cylinder"
 center = [-20.00, 2.29, 30.00]
 size = [3.06, 2.21, 3.06]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-20.00, 3.65, 30.00]
 size = [2.29, 1.95, 2.29]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-20.00, 4.84, 30.00]
 size = [1.44, 1.53, 1.44]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1686,21 +1744,21 @@ shape = "cylinder"
 center = [18.00, 2.84, 66.00]
 size = [3.78, 2.73, 3.78]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [18.00, 4.51, 66.00]
 size = [2.84, 2.42, 2.84]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [18.00, 5.99, 66.00]
 size = [1.78, 1.89, 1.78]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
@@ -1713,21 +1771,21 @@ shape = "cylinder"
 center = [-18.00, 2.84, 66.00]
 size = [3.78, 2.73, 3.78]
 material = "pine_green"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-18.00, 4.51, 66.00]
 size = [2.84, 2.42, 2.84]
 material = "pine_frost"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 [[environment.obstacles]]
 center = [-18.00, 5.99, 66.00]
 size = [1.78, 1.89, 1.78]
 material = "snow_trim"
-shape = "cone"
+shape = "pine_bough"
 collidable = false
 
 # ==============================================================================
@@ -1946,3 +2004,212 @@ position = [-22.00, 3.40, 39.60]
 color = [1.0, 0.74, 0.40]
 intensity = 260000.0
 range = 16.0
+
+# ==============================================================================
+# 11. Détails architecturaux HD (Fenêtres givrées illuminées, cheminées, portes)
+# ==============================================================================
+# Façade Sud du Refuge du Sommet
+[[environment.obstacles]]
+center = [0.00, 2.65, -48.53]
+size = [1.90, 2.30, 0.16]
+material = "chalet_brick"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-4.60, 3.45, -48.54]
+size = [2.10, 1.50, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [4.60, 3.45, -48.54]
+size = [2.10, 1.50, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+# Chalet Nord-Ouest (cheminée + fenêtres chaleureuses)
+[[environment.obstacles]]
+center = [-44.80, 4.40, -21.60]
+size = [1.35, 8.80, 1.35]
+material = "chalet_brick"
+trim_material = "snow_trim"
+collidable = false
+
+[[environment.obstacles]]
+center = [-43.65, 2.65, -19.21]
+size = [1.65, 1.35, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-38.85, 2.65, -19.21]
+size = [1.65, 1.35, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-36.01, 2.65, -23.25]
+size = [0.14, 1.35, 1.80]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+# Chalet Nord-Est (cheminée + fenêtres chaleureuses)
+[[environment.obstacles]]
+center = [44.80, 4.40, -21.60]
+size = [1.35, 8.80, 1.35]
+material = "chalet_brick"
+trim_material = "snow_trim"
+collidable = false
+
+[[environment.obstacles]]
+center = [38.85, 2.65, -19.21]
+size = [1.65, 1.35, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [43.65, 2.65, -19.21]
+size = [1.65, 1.35, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [36.01, 2.65, -23.25]
+size = [0.14, 1.35, 1.80]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+# Chalet Sud-Ouest (cheminée + fenêtres chaleureuses)
+[[environment.obstacles]]
+center = [-44.60, 4.25, 28.50]
+size = [1.35, 8.50, 1.35]
+material = "chalet_brick"
+trim_material = "snow_trim"
+collidable = false
+
+[[environment.obstacles]]
+center = [-43.55, 2.55, 23.16]
+size = [1.60, 1.30, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-38.95, 2.55, 23.16]
+size = [1.60, 1.30, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-36.21, 2.55, 27.00]
+size = [0.14, 1.30, 1.75]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+# Chalet Sud-Est (cheminée + fenêtres chaleureuses)
+[[environment.obstacles]]
+center = [44.60, 4.25, 28.50]
+size = [1.35, 8.50, 1.35]
+material = "chalet_brick"
+trim_material = "snow_trim"
+collidable = false
+
+[[environment.obstacles]]
+center = [38.95, 2.55, 23.16]
+size = [1.60, 1.30, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [43.55, 2.55, 23.16]
+size = [1.60, 1.30, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [36.21, 2.55, 27.00]
+size = [0.14, 1.30, 1.75]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+# Fenêtres givrées des 4 chalets annexes et meurtrières éclairées du Col Sud
+[[environment.obstacles]]
+center = [22.00, 2.40, -38.96]
+size = [1.75, 1.25, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-22.00, 2.40, -38.96]
+size = [1.75, 1.25, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [22.00, 2.30, 40.96]
+size = [1.75, 1.25, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-22.00, 2.30, 40.96]
+size = [1.75, 1.25, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [-8.00, 4.40, 62.36]
+size = [0.95, 1.45, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+[[environment.obstacles]]
+center = [8.00, 4.40, 62.36]
+size = [0.95, 1.45, 0.14]
+material = "chalet_window"
+trim_material = "chalet_wood"
+collidable = false
+
+# Lueurs ambrées douces aux façades des 4 chalets alpins principaux
+[[environment.lights]]
+position = [-41.25, 3.40, -17.80]
+color = [1.0, 0.75, 0.40]
+intensity = 240000.0
+range = 15.0
+
+[[environment.lights]]
+position = [41.25, 3.40, -17.80]
+color = [1.0, 0.75, 0.40]
+intensity = 240000.0
+range = 15.0
+
+[[environment.lights]]
+position = [-41.25, 3.30, 21.80]
+color = [1.0, 0.75, 0.40]
+intensity = 240000.0
+range = 15.0
+
+[[environment.lights]]
+position = [41.25, 3.30, 21.80]
+color = [1.0, 0.75, 0.40]
+intensity = 240000.0
+range = 15.0

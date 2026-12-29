@@ -12,6 +12,12 @@ use rand::Rng;
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 
+use crate::alpine_scenery::{
+    GroundScatterConfig, ProceduralSceneryCache, SkyConfig, SwayingFoliage,
+    apply_map_sky_and_atmosphere, build_alpine_peak_mesh, build_alpine_peak_snow_cap_mesh,
+    build_boulder_snow_cap_mesh, build_pine_bough_mesh, build_rock_boulder_mesh,
+    build_snow_drift_mesh, spawn_random_ground_scatter,
+};
 use crate::config::VideoAudioConfig;
 
 pub const MAPS_DIR: &str = "maps";
@@ -46,6 +52,8 @@ pub struct MaterialConfig {
     #[serde(default = "default_white")]
     pub color: [f32; 3],
     #[serde(default)]
+    pub emissive: Option<[f32; 3]>,
+    #[serde(default)]
     pub base_color_texture: Option<String>,
     #[serde(default)]
     pub normal_map_texture: Option<String>,
@@ -67,6 +75,10 @@ pub enum ObstacleShape {
     Cylinder,
     Cone,
     PitchedRoof,
+    AlpinePeak,
+    RockBoulder,
+    SnowDrift,
+    PineBough,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -158,6 +170,10 @@ pub struct MapEnvironmentConfig {
     pub snowfall_count: usize,
     #[serde(default)]
     pub clouds: Vec<[f32; 5]>,
+    #[serde(default)]
+    pub sky: Option<SkyConfig>,
+    #[serde(default)]
+    pub ground_scatter: GroundScatterConfig,
     #[serde(default)]
     pub materials: HashMap<String, MaterialConfig>,
     #[serde(default)]
@@ -678,10 +694,28 @@ pub fn setup_initial_map_preview(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut scenery_cache: ResMut<ProceduralSceneryCache>,
     asset_server: Res<AssetServer>,
     video_cfg: Res<VideoAudioConfig>,
     catalog: Res<MapCatalog>,
 ) {
+    let current = catalog.current();
+    let (sun_color, sun_illum, sun_tf) = if let Some(ref sky) = current.environment.sky.as_ref().filter(|s| s.enabled) {
+        let dir = sky.sun_direction();
+        (
+            Color::srgb(sky.sun_color[0], sky.sun_color[1], sky.sun_color[2]),
+            sky.sun_illuminance,
+            Transform::from_translation(dir * 60.0).looking_at(Vec3::ZERO, Vec3::Y),
+        )
+    } else {
+        (
+            Color::srgb(1.0, 0.97, 0.90),
+            13_500.0,
+            Transform::from_xyz(24.0, 38.0, 18.0).looking_at(Vec3::ZERO, Vec3::Y),
+        )
+    };
+
     commands.insert_resource(AmbientLight {
         color: Color::srgb(0.92, 0.96, 1.0),
         brightness: 620.0,
@@ -690,12 +724,12 @@ pub fn setup_initial_map_preview(
 
     commands.spawn((
         DirectionalLight {
-            color: Color::srgb(1.0, 0.97, 0.90),
-            illuminance: 13_500.0,
+            color: sun_color,
+            illuminance: sun_illum,
             shadows_enabled: video_cfg.video.shadows,
             ..default()
         },
-        Transform::from_xyz(24.0, 38.0, 18.0).looking_at(Vec3::ZERO, Vec3::Y),
+        sun_tf,
         SunLight,
     ));
 
@@ -703,8 +737,10 @@ pub fn setup_initial_map_preview(
         &mut commands,
         &mut meshes,
         &mut materials,
+        &mut images,
+        &mut scenery_cache,
         &asset_server,
-        catalog.current(),
+        current,
     );
     commands.insert_resource(arena);
 }
@@ -729,15 +765,31 @@ fn load_repeating_texture(
             mag_filter: ImageFilterMode::Linear,
             min_filter: ImageFilterMode::Linear,
             mipmap_filter: ImageFilterMode::Linear,
-            anisotropy_clamp: 8,
+            anisotropy_clamp: 16,
             ..default()
         });
     })
 }
 
+fn resolve_material_texture(
+    path: &str,
+    is_srgb: bool,
+    asset_server: &AssetServer,
+    images: &mut Assets<Image>,
+    scenery_cache: &mut ProceduralSceneryCache,
+) -> Handle<Image> {
+    if let Some(proc_tex) = scenery_cache.resolve_texture(path, images) {
+        proc_tex
+    } else {
+        load_repeating_texture(asset_server, path, is_srgb)
+    }
+}
+
 fn build_material_library(
     env: &MapEnvironmentConfig,
     materials: &mut Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
+    scenery_cache: &mut ProceduralSceneryCache,
     asset_server: &AssetServer,
 ) -> HashMap<String, ResolvedMaterial> {
     let mut library = HashMap::with_capacity(env.materials.len());
@@ -745,24 +797,29 @@ fn build_material_library(
         let base_color_texture = cfg
             .base_color_texture
             .as_deref()
-            .map(|p| load_repeating_texture(asset_server, p, true));
+            .map(|p| resolve_material_texture(p, true, asset_server, images, scenery_cache));
         let normal_map_texture = cfg
             .normal_map_texture
             .as_deref()
-            .map(|p| load_repeating_texture(asset_server, p, false));
+            .map(|p| resolve_material_texture(p, false, asset_server, images, scenery_cache));
         let arm_texture = cfg
             .arm_texture
             .as_deref()
-            .map(|p| load_repeating_texture(asset_server, p, false));
+            .map(|p| resolve_material_texture(p, false, asset_server, images, scenery_cache));
 
         let roughness = if arm_texture.is_some() {
             1.0
         } else {
             cfg.perceptual_roughness
         };
+        let emissive = cfg
+            .emissive
+            .map(|e| LinearRgba::new(e[0], e[1], e[2], 1.0))
+            .unwrap_or(LinearRgba::BLACK);
 
         let mat = materials.add(StandardMaterial {
             base_color: rgb(cfg.color),
+            emissive,
             base_color_texture,
             normal_map_texture,
             metallic_roughness_texture: arm_texture.clone(),
@@ -962,6 +1019,8 @@ pub fn spawn_map_environment(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
+    scenery_cache: &mut ProceduralSceneryCache,
     asset_server: &AssetServer,
     map_def: &MapDefinition,
 ) -> ArenaMap {
@@ -975,7 +1034,7 @@ pub fn spawn_map_environment(
         ..default()
     });
 
-    let mat_lib = build_material_library(env, materials, asset_server);
+    let mat_lib = build_material_library(env, materials, images, scenery_cache, asset_server);
 
     // 1. Sol (damier pastel ou dallage / pavés PBR médiévaux + avenues pavées)
     let tile_size = env.tile_size.max(2.0);
@@ -1221,8 +1280,9 @@ pub fn spawn_map_environment(
         ));
     }
 
-    // 4. Obstacles 3D (architecture, remparts, tours, toits) & boîtes de collision AABB
+    // 4. Obstacles 3D (architecture, remparts, tours, toits, rochers, sommets) & boîtes de collision AABB
     let mut obstacles = Vec::with_capacity(env.obstacles.len() + env.props.len());
+    let mut scatter_anchors: Vec<Vec2> = Vec::new();
     for block in &env.obstacles {
         let center = Vec3::from_array(block.center);
         let size = Vec3::from_array(block.size);
@@ -1234,6 +1294,19 @@ pub fn spawn_map_environment(
                 size
             };
             obstacles.push(AabbObstacle::from_center_size(center, aabb_size));
+        }
+
+        if center.x.abs() < half_size - 2.0
+            && center.z.abs() < half_size - 2.0
+            && matches!(
+                block.shape,
+                ObstacleShape::Cylinder
+                    | ObstacleShape::RockBoulder
+                    | ObstacleShape::SnowDrift
+                    | ObstacleShape::PineBough
+            )
+        {
+            scatter_anchors.push(Vec2::new(center.x, center.z));
         }
 
         let resolved_mat = block
@@ -1262,6 +1335,13 @@ pub fn spawn_map_environment(
                 meshes.add(build_tiled_cone(radius, size.y, uv_tile))
             }
             ObstacleShape::PitchedRoof => meshes.add(build_pitched_roof_mesh(size, uv_tile)),
+            ObstacleShape::AlpinePeak => meshes.add(build_alpine_peak_mesh(size, uv_tile, center)),
+            ObstacleShape::RockBoulder => meshes.add(build_rock_boulder_mesh(size, uv_tile, center)),
+            ObstacleShape::SnowDrift => meshes.add(build_snow_drift_mesh(size, uv_tile, center)),
+            ObstacleShape::PineBough => {
+                let radius = size.x.max(size.z) * 0.5;
+                meshes.add(build_pine_bough_mesh(radius, size.y, uv_tile, center))
+            }
         };
 
         let mat_handle = resolved_mat
@@ -1287,34 +1367,74 @@ pub fn spawn_map_environment(
             .as_deref()
             .and_then(|k| mat_lib.get(k).cloned());
         if trim_mat.is_some() || block.trim_color.is_some() {
-            let trim_height = 0.24;
-            let trim_size = Vec3::new(size.x + 0.18, trim_height, size.z + 0.18);
-            let (t_mesh, t_mat) = if let Some(ref tm) = trim_mat {
-                (
-                    meshes.add(build_box_mapped_cuboid(trim_size, tm.uv_tile_meters)),
-                    tm.handle.clone(),
-                )
-            } else {
-                (
-                    meshes.add(Cuboid::from_size(trim_size)),
-                    materials.add(StandardMaterial {
-                        base_color: rgb(block.trim_color.unwrap()),
-                        perceptual_roughness: 0.38,
-                        ..default()
-                    }),
-                )
+            let mut resolve_trim_mat = |tm: &Option<ResolvedMaterial>| -> (Handle<StandardMaterial>, f32) {
+                if let Some(m) = tm {
+                    (m.handle.clone(), m.uv_tile_meters)
+                } else {
+                    (
+                        materials.add(StandardMaterial {
+                            base_color: rgb(block.trim_color.unwrap()),
+                            perceptual_roughness: 0.38,
+                            ..default()
+                        }),
+                        2.5,
+                    )
+                }
             };
-            commands.spawn((
-                Mesh3d(t_mesh),
-                MeshMaterial3d(t_mat),
-                Transform::from_xyz(
-                    center.x,
-                    center.y + size.y * 0.5 - trim_height * 0.45,
-                    center.z,
-                )
-                .with_rotation(Quat::from_rotation_y(yaw)),
-                MapEntity,
-            ));
+
+            match block.shape {
+                ObstacleShape::AlpinePeak => {
+                    let (t_mat, t_uv) = resolve_trim_mat(&trim_mat);
+                    let cap_mesh = meshes.add(build_alpine_peak_snow_cap_mesh(size, t_uv, center));
+                    commands.spawn((
+                        Mesh3d(cap_mesh),
+                        MeshMaterial3d(t_mat),
+                        Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw)),
+                        MapEntity,
+                    ));
+                }
+                ObstacleShape::RockBoulder => {
+                    let (t_mat, t_uv) = resolve_trim_mat(&trim_mat);
+                    let cap_mesh = meshes.add(build_boulder_snow_cap_mesh(size, t_uv, center));
+                    commands.spawn((
+                        Mesh3d(cap_mesh),
+                        MeshMaterial3d(t_mat),
+                        Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw)),
+                        MapEntity,
+                    ));
+                }
+                ObstacleShape::SnowDrift | ObstacleShape::PineBough => {}
+                _ => {
+                    let trim_height = 0.24;
+                    let trim_size = Vec3::new(size.x + 0.18, trim_height, size.z + 0.18);
+                    let (t_mesh, t_mat) = if let Some(ref tm) = trim_mat {
+                        (
+                            meshes.add(build_box_mapped_cuboid(trim_size, tm.uv_tile_meters)),
+                            tm.handle.clone(),
+                        )
+                    } else {
+                        (
+                            meshes.add(Cuboid::from_size(trim_size)),
+                            materials.add(StandardMaterial {
+                                base_color: rgb(block.trim_color.unwrap()),
+                                perceptual_roughness: 0.38,
+                                ..default()
+                            }),
+                        )
+                    };
+                    commands.spawn((
+                        Mesh3d(t_mesh),
+                        MeshMaterial3d(t_mat),
+                        Transform::from_xyz(
+                            center.x,
+                            center.y + size.y * 0.5 - trim_height * 0.45,
+                            center.z,
+                        )
+                        .with_rotation(Quat::from_rotation_y(yaw)),
+                        MapEntity,
+                    ));
+                }
+            }
         }
     }
 
@@ -1379,27 +1499,56 @@ pub fn spawn_map_environment(
         ));
     }
 
-    // 6. Nuages low-poly open-source flottant dans le ciel
+    // 6. Nuages open-source flottant dans le ciel (avec étirement lenticulaire alpin si sky actif)
     if !env.clouds.is_empty() {
         let cloud_scene: Handle<Scene> =
             asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/cloud.glb"));
+        let has_alpine_sky = env.sky.as_ref().is_some_and(|s| s.enabled);
         for (idx, c) in env.clouds.iter().enumerate() {
             let pos = Vec3::new(c[0], c[1], c[2]);
             let scale = c[3];
             let speed = c[4];
+            let cloud_scale = if has_alpine_sky {
+                let stretch = 1.24 + (idx % 3) as f32 * 0.14;
+                let flatten = 0.72 + (idx % 2) as f32 * 0.10;
+                Vec3::new(scale * stretch, scale * flatten, scale * 1.08)
+            } else {
+                Vec3::splat(scale)
+            };
+            let span_margin = if has_alpine_sky { 85.0 } else { 14.0 };
             commands.spawn((
                 SceneRoot(cloud_scene.clone()),
-                Transform::from_translation(pos).with_scale(Vec3::splat(scale)),
+                Transform::from_translation(pos)
+                    .with_rotation(Quat::from_rotation_y((idx as f32 * 0.67).sin() * 0.35))
+                    .with_scale(cloud_scale),
                 FloatingCloud {
                     speed,
                     base_y: pos.y,
                     phase: idx as f32 * 1.35,
-                    half_span: half_size + 14.0,
+                    half_span: half_size + span_margin,
                 },
                 MapEntity,
             ));
         }
     }
+
+    // 6b. Végétation et détails naturels HD aléatoires au sol (taillis, herbes enneigées, plaques de neige...)
+    spawn_random_ground_scatter(
+        commands,
+        meshes,
+        materials,
+        images,
+        scenery_cache,
+        &env.ground_scatter,
+        half_size,
+        wall_thickness,
+        center_r,
+        road_hw,
+        team_pos,
+        pad_r,
+        &obstacles,
+        &scatter_anchors,
+    );
 
     // 7. Flocons de neige animés (pour les cartes hivernales / montagneuses)
     if env.snowfall_count > 0 {
@@ -1448,19 +1597,61 @@ pub fn spawn_map_environment(
     }
 }
 
+pub fn sync_initial_sky_and_fog(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut scenery_cache: ResMut<ProceduralSceneryCache>,
+    catalog: Res<MapCatalog>,
+    mut suns: Query<(&mut DirectionalLight, &mut Transform), With<SunLight>>,
+    mut cameras: Query<Entity, With<crate::player::PlayerCamera>>,
+) {
+    apply_map_sky_and_atmosphere(
+        &mut commands,
+        &mut meshes,
+        &mut materials,
+        &mut images,
+        &mut scenery_cache,
+        catalog.current().environment.sky.as_ref(),
+        &mut suns,
+        &mut cameras,
+    );
+}
+
 pub fn animate_arena_scenery(
     time: Res<Time>,
     mut clouds: Query<
         (&mut Transform, &FloatingCloud),
-        (Without<SpinningMonumentCrystal>, Without<FallingSnowflake>),
+        (
+            Without<SpinningMonumentCrystal>,
+            Without<FallingSnowflake>,
+            Without<SwayingFoliage>,
+        ),
     >,
     mut crystal: Query<
         (&mut Transform, &SpinningMonumentCrystal),
-        (Without<FloatingCloud>, Without<FallingSnowflake>),
+        (
+            Without<FloatingCloud>,
+            Without<FallingSnowflake>,
+            Without<SwayingFoliage>,
+        ),
     >,
     mut snowflakes: Query<
         (&mut Transform, &FallingSnowflake),
-        (Without<FloatingCloud>, Without<SpinningMonumentCrystal>),
+        (
+            Without<FloatingCloud>,
+            Without<SpinningMonumentCrystal>,
+            Without<SwayingFoliage>,
+        ),
+    >,
+    mut foliage: Query<
+        (&mut Transform, &SwayingFoliage),
+        (
+            Without<FloatingCloud>,
+            Without<SpinningMonumentCrystal>,
+            Without<FallingSnowflake>,
+        ),
     >,
 ) {
     let t = time.elapsed_secs();
@@ -1487,6 +1678,12 @@ pub fn animate_arena_scenery(
         let angle = t * flake.sway_freq + flake.phase;
         transform.translation.x = flake.base_x + angle.sin() * flake.sway_amp;
         transform.translation.z = flake.base_z + (angle * 0.73).cos() * (flake.sway_amp * 0.7);
+    }
+
+    for (mut transform, sway) in &mut foliage {
+        let gust = (t * sway.sway_freq + sway.phase).sin() * sway.sway_amp;
+        let cross = (t * (sway.sway_freq * 0.73) + sway.phase * 1.3).cos() * (sway.sway_amp * 0.65);
+        transform.rotation = Quat::from_euler(EulerRot::YXZ, sway.base_yaw, gust, cross);
     }
 }
 
@@ -1600,6 +1797,46 @@ mod tests {
         assert!(!map.environment.obstacles.is_empty());
         assert!(!map.environment.props.is_empty());
         assert!(!map.environment.lights.is_empty());
+
+        // Vérifie la présence du ciel atmosphérique HD et des éléments aléatoires HD
+        let sky = map
+            .environment
+            .sky
+            .as_ref()
+            .expect("pic_du_givre doit définir [environment.sky]");
+        assert!(sky.enabled);
+        assert!(sky.fog_enabled);
+        assert!(sky.sun_direction().y > 0.1);
+
+        let scatter = &map.environment.ground_scatter;
+        assert!(scatter.snow_patches >= 50);
+        assert!(scatter.ice_patches >= 20);
+        assert!(scatter.frosted_thickets >= 40);
+        assert!(scatter.snowy_grasses >= 80);
+        assert!(scatter.rocky_outcrops >= 25);
+
+        // Vérifie la génération des textures PBR procédurales fines et maillages sculptés
+        let mut images = Assets::<Image>::default();
+        let mut cache = ProceduralSceneryCache::default();
+        assert!(cache.resolve_texture("procedural:fine_snow_diff", &mut images).is_some());
+        assert!(cache.resolve_texture("procedural:glacial_ice_nor", &mut images).is_some());
+        assert!(cache.resolve_texture("procedural:alpine_granite_arm", &mut images).is_some());
+        assert!(cache.resolve_texture("procedural:frosted_thicket_diff", &mut images).is_some());
+        assert!(cache.resolve_texture("procedural:snowy_grass_diff", &mut images).is_some());
+        let sky_handle = cache.get_or_build_sky_texture(sky, &mut images);
+        let sky_img = images.get(&sky_handle).expect("texture ciel générée");
+        let mut expected_bytes = 0usize;
+        let mut mw = sky_img.texture_descriptor.size.width;
+        let mut mh = sky_img.texture_descriptor.size.height;
+        for _ in 0..sky_img.texture_descriptor.mip_level_count {
+            expected_bytes += (mw * mh * 4) as usize;
+            mw = (mw / 2).max(1);
+            mh = (mh / 2).max(1);
+        }
+        assert_eq!(sky_img.data.as_ref().unwrap().len(), expected_bytes);
+
+        let peak_mesh = build_alpine_peak_mesh(Vec3::new(60.0, 50.0, 60.0), 10.0, Vec3::ZERO);
+        assert!(peak_mesh.count_vertices() > 100);
 
         let mut colliders = Vec::new();
         for block in &map.environment.obstacles {
@@ -1733,5 +1970,118 @@ mod tests {
         assert!(wall_hit.can_splat);
         assert!((wall_hit.position.x - 31.0).abs() < 0.01);
         assert!((wall_hit.normal - Vec3::NEG_X).length() < 0.01);
+    }
+
+    #[test]
+    fn pic_du_givre_spawns_skydome_fog_and_random_hd_scatter_in_bevy_world() {
+        let raw = fs::read_to_string("maps/03_pic_du_givre.toml")
+            .expect("maps/03_pic_du_givre.toml doit exister");
+        let map: MapDefinition = toml::from_str(&raw).expect("TOML valide");
+
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            bevy::state::app::StatesPlugin,
+        ))
+            .init_state::<crate::player::GameState>()
+            .add_event::<crate::player::StartMapMatchEvent>()
+            .init_asset::<Mesh>()
+            .init_asset::<StandardMaterial>()
+            .init_asset::<Image>()
+            .init_asset::<Scene>()
+            .init_resource::<ProceduralSceneryCache>()
+            .add_systems(
+                Update,
+                (
+                    crate::enemy::handle_start_map_match,
+                    sync_initial_sky_and_fog,
+                    animate_arena_scenery,
+                )
+                    .chain(),
+            );
+
+        app.world_mut().spawn((
+            DirectionalLight::default(),
+            Transform::default(),
+            SunLight,
+        ));
+        app.world_mut().spawn((
+            Camera3d::default(),
+            Transform::default(),
+            crate::player::PlayerCamera,
+        ));
+
+        app.world_mut().resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+            world.resource_scope(|world, mut materials: Mut<Assets<StandardMaterial>>| {
+                world.resource_scope(|world, mut images: Mut<Assets<Image>>| {
+                    world.resource_scope(|world, mut cache: Mut<ProceduralSceneryCache>| {
+                        let asset_server = world.resource::<AssetServer>().clone();
+                        let mut commands = world.commands();
+                        let _arena = spawn_map_environment(
+                            &mut commands,
+                            &mut meshes,
+                            &mut materials,
+                            &mut images,
+                            &mut cache,
+                            &asset_server,
+                            &map,
+                        );
+                    });
+                });
+            });
+        });
+        app.world_mut().flush();
+
+        let catalog = MapCatalog {
+            maps: vec![map],
+            selected_index: 0,
+        };
+        app.insert_resource(catalog);
+        app.insert_resource(crate::player::MatchSession::default());
+        app.insert_resource(crate::player::ToastMessage::default());
+        app.insert_resource(crate::weapon::WeaponCatalog::load_or_create());
+        app.insert_resource(crate::audio::SoundEngine::start(
+            &crate::config::video_audio::AudioSettings {
+                enabled: false,
+                master_volume: 0.0,
+                sfx_volume: 0.0,
+                music_volume: 0.0,
+            },
+        ));
+        let eff = app.world_mut().resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+            world.resource_scope(|world, mut materials: Mut<Assets<StandardMaterial>>| {
+                world.resource_scope(|_world, mut images: Mut<Assets<Image>>| {
+                    crate::effects::EffectAssets::new(&mut meshes, &mut materials, &mut images)
+                })
+            })
+        });
+        app.insert_resource(eff);
+
+        app.update();
+
+        let sky_count = app
+            .world_mut()
+            .query::<&crate::alpine_scenery::SkyDome>()
+            .iter(app.world())
+            .count();
+        assert_eq!(sky_count, 1, "le dôme céleste HD doit être présent");
+
+        let fog_count = app
+            .world_mut()
+            .query::<&DistanceFog>()
+            .iter(app.world())
+            .count();
+        assert_eq!(fog_count, 1, "la brume atmosphérique doit être attachée à la caméra");
+
+        let swaying_count = app
+            .world_mut()
+            .query::<&SwayingFoliage>()
+            .iter(app.world())
+            .count();
+        assert!(
+            swaying_count > 120,
+            "les taillis et herbes enneigées HD aléatoires doivent être générés (obtenu: {swaying_count})"
+        );
     }
 }

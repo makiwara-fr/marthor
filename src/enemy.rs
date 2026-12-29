@@ -4,13 +4,14 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use rand::Rng;
 
+use crate::alpine_scenery::{ProceduralSceneryCache, apply_map_sky_and_atmosphere};
 use crate::audio::{SoundEffect, SoundEngine};
 use crate::effects::{
     CHROMA_PALETTE, EffectAssets, PaintSplatter, spawn_arrival_sparkles, spawn_colorful_explosion,
     spawn_paint_burst, spawn_paint_splatter,
 };
 use crate::loot::{LootAssets, LootDropProbabilities, LootItem, try_spawn_enemy_loot};
-use crate::map::{ArenaMap, MapCatalog, MapEntity, spawn_map_environment};
+use crate::map::{ArenaMap, MapCatalog, MapEntity, SunLight, spawn_map_environment};
 use crate::player::{
     GameState, MatchOutcome, MatchSession, PLAYER_EYE_HEIGHT, PLAYER_MAX_HP, PLAYER_RADIUS, Player,
     PlayerCamera, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage, grab_cursor,
@@ -265,10 +266,19 @@ pub fn handle_start_map_match(
         Res<AssetServer>,
         Res<SoundEngine>,
     ),
-    (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
+    (mut meshes, mut materials, mut images, mut scenery_cache): (
+        ResMut<Assets<Mesh>>,
+        ResMut<Assets<StandardMaterial>>,
+        ResMut<Assets<Image>>,
+        ResMut<ProceduralSceneryCache>,
+    ),
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
-    mut player_q: Query<(&mut Player, &mut Transform), Without<PlayerCamera>>,
-    mut cam_q: Query<&mut Transform, With<PlayerCamera>>,
+    mut player_q: Query<(&mut Player, &mut Transform), (Without<PlayerCamera>, Without<SunLight>)>,
+    (mut cam_q, mut cam_entities_q, mut suns_q): (
+        Query<&mut Transform, (With<PlayerCamera>, Without<SunLight>)>,
+        Query<Entity, With<PlayerCamera>>,
+        Query<(&mut DirectionalLight, &mut Transform), With<SunLight>>,
+    ),
     cleanup_q: Query<
         Entity,
         Or<(
@@ -298,13 +308,25 @@ pub fn handle_start_map_match(
         commands.entity(e).despawn();
     }
 
-    // 2. Construction de l'environnement 3D de la carte choisie
+    // 2. Construction de l'environnement 3D de la carte choisie + ciel atmosphérique
     let new_arena = spawn_map_environment(
         &mut commands,
         &mut meshes,
         &mut materials,
+        &mut images,
+        &mut scenery_cache,
         &asset_server,
         &map_def,
+    );
+    apply_map_sky_and_atmosphere(
+        &mut commands,
+        &mut meshes,
+        &mut materials,
+        &mut images,
+        &mut scenery_cache,
+        map_def.environment.sky.as_ref(),
+        &mut suns_q,
+        &mut cam_entities_q,
     );
 
     // 3. Positionnement du joueur au point de respawn de l'équipe

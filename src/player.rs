@@ -211,7 +211,7 @@ pub fn spawn_player(
                 Projection::Perspective(PerspectiveProjection {
                     fov: video_cfg.video.fov_degrees.to_radians(),
                     near: 0.05,
-                    far: 220.0,
+                    far: 900.0,
                     ..default()
                 }),
                 video_cfg.video.msaa.to_bevy(),

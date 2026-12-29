@@ -20,20 +20,104 @@ pub struct ScoreText;
 #[derive(Component)]
 pub struct TimerText;
 
+/// Ligne discrète « Son • Résolution » (panneau haut gauche).
 #[derive(Component)]
-pub struct HpText;
+pub struct HudStatusText;
+
+// --- Bloc Santé (bas gauche, style FPS moderne) ---
+#[derive(Component)]
+pub struct HealthPanel;
+
+#[derive(Component)]
+pub struct HpValueText;
+
+#[derive(Component)]
+pub struct HpMaxText;
+
+#[derive(Component)]
+pub struct HpCrossPart;
 
 #[derive(Component)]
 pub struct HpBarFill;
 
+/// Traînée claire qui « rattrape » la jauge après une perte de PV.
 #[derive(Component)]
-pub struct WeaponInfoText;
+pub struct HpBarTrail;
+
+// --- Bloc Arme & Munitions (bas droite, style FPS moderne) ---
+#[derive(Component)]
+pub struct WeaponPanel;
 
 #[derive(Component)]
-pub struct AmmoText;
+pub struct WeaponSlotsRow;
 
 #[derive(Component)]
-pub struct AmmoBarFill;
+pub struct WeaponSlotChip {
+    pub index: usize,
+}
+
+#[derive(Component)]
+pub struct WeaponSlotChipText {
+    pub index: usize,
+}
+
+#[derive(Component)]
+pub struct WeaponNameText;
+
+#[derive(Component)]
+pub struct WeaponStatsText;
+
+#[derive(Component)]
+pub struct AmmoCountText;
+
+#[derive(Component)]
+pub struct AmmoCapacityText;
+
+/// Une « balle » de la rangée de chargeur (index 0 = la plus à gauche).
+#[derive(Component)]
+pub struct AmmoPip {
+    pub index: usize,
+}
+
+#[derive(Component)]
+pub struct AmmoHintText;
+
+const HP_BAR_WIDTH: f32 = 280.0;
+const HP_BAR_SEGMENTS: usize = 10;
+const MAX_AMMO_PIPS: usize = 40;
+const AMMO_PIP_ROW_WIDTH: f32 = 250.0;
+const AMMO_PIP_GAP: f32 = 2.0;
+const MAX_WEAPON_SLOTS: usize = 9;
+
+fn hud_panel_bg() -> Color {
+    Color::srgba(0.03, 0.04, 0.08, 0.58)
+}
+
+fn hud_label_color() -> Color {
+    Color::srgba(0.82, 0.88, 1.0, 0.62)
+}
+
+fn hud_text_shadow() -> TextShadow {
+    TextShadow {
+        offset: Vec2::new(0.0, 2.0),
+        color: Color::srgba(0.0, 0.0, 0.0, 0.55),
+    }
+}
+
+fn hud_panel_shadow() -> BoxShadow {
+    BoxShadow::new(
+        Color::srgba(0.0, 0.0, 0.0, 0.40),
+        Val::Px(0.0),
+        Val::Px(4.0),
+        Val::Px(0.0),
+        Val::Px(16.0),
+    )
+}
+
+const HUD_WHITE: Color = Color::srgb(0.97, 0.98, 1.0);
+const HUD_CYAN: Color = Color::srgb(0.45, 0.94, 1.0);
+const HUD_AMBER: Color = Color::srgb(1.0, 0.82, 0.28);
+const HUD_CRITICAL: Color = Color::srgb(1.0, 0.38, 0.52);
 
 #[derive(Component)]
 pub struct ToastText;
@@ -194,121 +278,293 @@ pub fn setup_hud(
                 TextColor(Color::srgb(0.95, 0.97, 1.0)),
                 ScoreText,
             ));
+            parent.spawn((
+                Text::new(""),
+                ui_fonts.font(13.0),
+                TextColor(hud_label_color()),
+                HudStatusText,
+            ));
         });
 
-    // 2. Panneau PV (Points de Vie) avec jauge colorée (en haut à droite)
+    // 2. Bloc Santé façon FPS moderne (en bas à gauche) :
+    //    icône croix, valeur XXL, jauge segmentée + traînée de dégâts qui rattrape la jauge.
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(20.0),
-                right: Val::Px(20.0),
+                bottom: Val::Px(28.0),
+                left: Val::Px(28.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(6.0),
-                padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)),
-                border: UiRect::all(Val::Px(3.0)),
+                padding: UiRect::new(Val::Px(16.0), Val::Px(18.0), Val::Px(10.0), Val::Px(14.0)),
+                border: UiRect::left(Val::Px(4.0)),
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.12, 0.16, 0.28, 0.82)),
-            BorderColor(Color::srgb(1.0, 0.56, 0.76)),
-            BorderRadius::all(Val::Px(16.0)),
+            BackgroundColor(hud_panel_bg()),
+            BorderColor(Color::srgb(0.36, 0.96, 0.62)),
+            BorderRadius::all(Val::Px(6.0)),
+            hud_panel_shadow(),
             Visibility::Hidden,
             ZIndex(2),
             InGameHudElement,
+            HealthPanel,
         ))
-        .with_children(|parent| {
-            parent.spawn((
-                Text::new("PV : 100 / 100"),
-                ui_fonts.bold_font(21.0),
-                TextColor(Color::srgb(0.45, 0.98, 0.68)),
-                HpText,
+        .with_children(|panel| {
+            panel.spawn((
+                Text::new("SANTÉ"),
+                ui_fonts.bold_font(12.0),
+                TextColor(hud_label_color()),
             ));
 
-            parent
+            panel
+                .spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(12.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    // Icône « croix de soin » construite à partir de deux barres
+                    row.spawn(Node {
+                        width: Val::Px(30.0),
+                        height: Val::Px(30.0),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        ..default()
+                    })
+                    .with_children(|icon| {
+                        for (w, h) in [(9.0, 28.0), (28.0, 9.0)] {
+                            icon.spawn((
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    width: Val::Px(w),
+                                    height: Val::Px(h),
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgb(0.36, 0.96, 0.62)),
+                                BorderRadius::all(Val::Px(2.0)),
+                                HpCrossPart,
+                            ));
+                        }
+                    });
+
+                    row.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::FlexEnd,
+                        column_gap: Val::Px(6.0),
+                        ..default()
+                    })
+                    .with_children(|nums| {
+                        nums.spawn((
+                            Text::new("100"),
+                            ui_fonts.bold_font(46.0),
+                            TextColor(HUD_WHITE),
+                            hud_text_shadow(),
+                            HpValueText,
+                        ));
+                        nums.spawn((
+                            Node {
+                                margin: UiRect::bottom(Val::Px(9.0)),
+                                ..default()
+                            },
+                            Text::new("/ 100"),
+                            ui_fonts.bold_font(18.0),
+                            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.45)),
+                            HpMaxText,
+                        ));
+                    });
+                });
+
+            // Jauge segmentée (10 segments = 10 % des PV max chacun)
+            panel
                 .spawn((
                     Node {
-                        width: Val::Px(250.0),
-                        height: Val::Px(12.0),
-                        border: UiRect::all(Val::Px(1.5)),
+                        width: Val::Px(HP_BAR_WIDTH),
+                        height: Val::Px(10.0),
+                        overflow: Overflow::clip(),
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.06, 0.08, 0.15, 0.9)),
-                    BorderColor(Color::srgba(1.0, 1.0, 1.0, 0.5)),
-                    BorderRadius::all(Val::Px(8.0)),
+                    BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.10)),
+                    BorderRadius::all(Val::Px(2.0)),
                 ))
                 .with_children(|bar| {
+                    let full = Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(0.0),
+                        top: Val::Px(0.0),
+                        width: Val::Percent(100.0),
+                        height: Val::Percent(100.0),
+                        ..default()
+                    };
                     bar.spawn((
-                        Node {
-                            width: Val::Percent(100.0),
-                            height: Val::Percent(100.0),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgb(0.30, 0.94, 0.58)),
-                        BorderRadius::all(Val::Px(6.0)),
-                        HpBarFill,
+                        full.clone(),
+                        BackgroundColor(Color::srgba(1.0, 0.94, 0.90, 0.85)),
+                        HpBarTrail,
                     ));
+                    bar.spawn((full, BackgroundColor(Color::srgb(0.36, 0.96, 0.62)), HpBarFill));
+                    for k in 1..HP_BAR_SEGMENTS {
+                        bar.spawn((
+                            Node {
+                                position_type: PositionType::Absolute,
+                                left: Val::Percent(k as f32 * 100.0 / HP_BAR_SEGMENTS as f32),
+                                top: Val::Px(0.0),
+                                width: Val::Px(3.0),
+                                height: Val::Percent(100.0),
+                                margin: UiRect::left(Val::Px(-1.5)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgba(0.03, 0.04, 0.08, 0.92)),
+                        ));
+                    }
                 });
         });
 
-    // 2b. Panneau Arme, Statistiques & Chargeur 25 coups (en bas à droite)
+    // 2b. Bloc Arme & Munitions façon FPS moderne (en bas à droite) :
+    //     emplacements d'armes, nom, statistiques, compteur XXL, rangée de balles et indice de rechargement.
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                bottom: Val::Px(22.0),
-                right: Val::Px(20.0),
+                bottom: Val::Px(28.0),
+                right: Val::Px(28.0),
                 flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(6.0),
-                padding: UiRect::axes(Val::Px(18.0), Val::Px(12.0)),
-                border: UiRect::all(Val::Px(3.0)),
+                align_items: AlignItems::FlexEnd,
+                row_gap: Val::Px(5.0),
+                padding: UiRect::new(Val::Px(18.0), Val::Px(16.0), Val::Px(10.0), Val::Px(10.0)),
+                border: UiRect::right(Val::Px(4.0)),
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.12, 0.16, 0.28, 0.84)),
-            BorderColor(Color::srgb(1.0, 0.84, 0.28)),
-            BorderRadius::all(Val::Px(16.0)),
+            BackgroundColor(hud_panel_bg()),
+            BorderColor(HUD_CYAN),
+            BorderRadius::all(Val::Px(6.0)),
+            hud_panel_shadow(),
             Visibility::Hidden,
             ZIndex(2),
             InGameHudElement,
+            WeaponPanel,
         ))
-        .with_children(|parent| {
-            parent.spawn((
-                Text::new(
-                    "Fusil Chromatique  [Puissance : Forte • Cadence : Moyenne • Précision : Bonne]",
-                ),
-                ui_fonts.font(16.5),
-                TextColor(Color::srgb(0.76, 0.94, 1.0)),
-                WeaponInfoText,
-            ));
-
-            parent.spawn((
-                Text::new("Chargeur : 25 / 25   [R : Recharger]"),
-                ui_fonts.bold_font(21.0),
-                TextColor(Color::srgb(1.0, 0.94, 0.62)),
-                AmmoText,
-            ));
-
-            parent
+        .with_children(|panel| {
+            // Emplacements d'armes (touches 1..N), masqués s'il n'y a qu'une arme
+            panel
                 .spawn((
                     Node {
-                        width: Val::Px(270.0),
-                        height: Val::Px(11.0),
-                        border: UiRect::all(Val::Px(1.5)),
+                        flex_direction: FlexDirection::Row,
+                        column_gap: Val::Px(6.0),
+                        margin: UiRect::bottom(Val::Px(2.0)),
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.06, 0.08, 0.15, 0.9)),
-                    BorderColor(Color::srgba(1.0, 1.0, 1.0, 0.5)),
-                    BorderRadius::all(Val::Px(8.0)),
+                    WeaponSlotsRow,
                 ))
-                .with_children(|bar| {
-                    bar.spawn((
+                .with_children(|slots| {
+                    for index in 0..MAX_WEAPON_SLOTS {
+                        slots
+                            .spawn((
+                                Node {
+                                    min_width: Val::Px(24.0),
+                                    padding: UiRect::axes(Val::Px(7.0), Val::Px(1.0)),
+                                    border: UiRect::all(Val::Px(1.5)),
+                                    justify_content: JustifyContent::Center,
+                                    display: Display::None,
+                                    ..default()
+                                },
+                                BackgroundColor(Color::NONE),
+                                BorderColor(Color::srgba(1.0, 1.0, 1.0, 0.22)),
+                                BorderRadius::all(Val::Px(3.0)),
+                                WeaponSlotChip { index },
+                            ))
+                            .with_children(|chip| {
+                                chip.spawn((
+                                    Text::new(format!("{}", index + 1)),
+                                    ui_fonts.bold_font(13.0),
+                                    TextColor(Color::srgba(1.0, 1.0, 1.0, 0.6)),
+                                    WeaponSlotChipText { index },
+                                ));
+                            });
+                    }
+                });
+
+            panel.spawn((
+                Text::new("FUSIL CHROMATIQUE"),
+                ui_fonts.bold_font(17.0),
+                TextColor(HUD_WHITE),
+                hud_text_shadow(),
+                WeaponNameText,
+            ));
+
+            panel.spawn((
+                Text::new("Puissance Forte • Cadence Moyenne • Précision Bonne"),
+                ui_fonts.font(13.0),
+                TextColor(hud_label_color()),
+                WeaponStatsText,
+            ));
+
+            panel
+                .spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::FlexEnd,
+                    column_gap: Val::Px(6.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        Text::new("25"),
+                        ui_fonts.bold_font(52.0),
+                        TextColor(HUD_WHITE),
+                        hud_text_shadow(),
+                        AmmoCountText,
+                    ));
+                    row.spawn((
                         Node {
-                            width: Val::Percent(100.0),
-                            height: Val::Percent(100.0),
+                            margin: UiRect::bottom(Val::Px(10.0)),
                             ..default()
                         },
-                        BackgroundColor(Color::srgb(0.28, 0.88, 0.98)),
-                        BorderRadius::all(Val::Px(6.0)),
-                        AmmoBarFill,
+                        Text::new("/ 25"),
+                        ui_fonts.bold_font(20.0),
+                        TextColor(Color::srgba(1.0, 1.0, 1.0, 0.45)),
+                        AmmoCapacityText,
+                    ));
+                });
+
+            // Rangée de balles : une balle par cartouche (regroupées au-delà de MAX_AMMO_PIPS)
+            panel
+                .spawn(Node {
+                    width: Val::Px(AMMO_PIP_ROW_WIDTH),
+                    height: Val::Px(12.0),
+                    flex_direction: FlexDirection::Row,
+                    justify_content: JustifyContent::FlexEnd,
+                    column_gap: Val::Px(AMMO_PIP_GAP),
+                    ..default()
+                })
+                .with_children(|pips| {
+                    for index in 0..MAX_AMMO_PIPS {
+                        pips.spawn((
+                            Node {
+                                width: Val::Px(6.0),
+                                height: Val::Percent(100.0),
+                                flex_shrink: 0.0,
+                                display: Display::None,
+                                ..default()
+                            },
+                            BackgroundColor(HUD_CYAN),
+                            BorderRadius::all(Val::Px(1.0)),
+                            AmmoPip { index },
+                        ));
+                    }
+                });
+
+            panel
+                .spawn(Node {
+                    height: Val::Px(18.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::FlexEnd,
+                    ..default()
+                })
+                .with_children(|hint| {
+                    hint.spawn((
+                        Text::new("[R]  RECHARGER"),
+                        ui_fonts.bold_font(13.0),
+                        TextColor(Color::NONE),
+                        AmmoHintText,
                     ));
                 });
         });
@@ -828,21 +1084,17 @@ pub fn update_hud_gameplay(
     state: Res<State<GameState>>,
     session: Res<MatchSession>,
     mut toast: ResMut<ToastMessage>,
-    (controls, video_cfg, sound): (Res<ResolvedControls>, Res<VideoAudioConfig>, Res<SoundEngine>),
+    (video_cfg, sound): (Res<VideoAudioConfig>, Res<SoundEngine>),
     (weapon_catalog, blaster): (Res<WeaponCatalog>, Option<Res<BlasterState>>),
     player_q: Query<&Player>,
     mut text_set: ParamSet<(
         Query<(&mut Text, &mut TextColor), With<TimerText>>,
         Query<&mut Text, With<ScoreText>>,
-        Query<(&mut Text, &mut TextColor), With<HpText>>,
+        Query<&mut Text, With<HudStatusText>>,
         Query<&mut Text, With<ToastText>>,
-        Query<(&mut Text, &mut TextColor), With<WeaponInfoText>>,
-        Query<(&mut Text, &mut TextColor), With<AmmoText>>,
         Query<(&mut Text, &mut TextColor), With<HitFeedbackText>>,
     )>,
     mut bars_set: ParamSet<(
-        Query<(&mut Node, &mut BackgroundColor), With<HpBarFill>>,
-        Query<(&mut Node, &mut BackgroundColor), With<AmmoBarFill>>,
         Query<(&mut Node, &mut BackgroundColor, &mut BorderColor), With<CrosshairDot>>,
         Query<(&mut Node, &mut BorderColor), With<RedDotSpreadRing>>,
         Query<&mut BackgroundColor, With<DamageFlashOverlay>>,
@@ -851,21 +1103,9 @@ pub fn update_hud_gameplay(
     let dt = time.delta_secs();
     let current_state = *state.get();
 
-    let (hp, max_hp, hit_flash) = player_q
-        .single()
-        .map(|p| (p.hp, p.max_hp, p.hit_flash))
-        .unwrap_or((PLAYER_MAX_HP, PLAYER_MAX_HP, 0.0));
-    let hp_ratio = (hp as f32 / max_hp.max(1) as f32).clamp(0.0, 1.0);
+    let hit_flash = player_q.single().map(|p| p.hit_flash).unwrap_or(0.0);
 
-    let hp_color = if hp_ratio > 0.6 {
-        Color::srgb(0.32, 0.95, 0.60)
-    } else if hp_ratio > 0.3 {
-        Color::srgb(1.0, 0.84, 0.25)
-    } else {
-        Color::srgb(1.0, 0.40, 0.60)
-    };
-
-    if let Ok(mut flash_bg) = bars_set.p4().single_mut() {
+    if let Ok(mut flash_bg) = bars_set.p2().single_mut() {
         let alpha = if current_state == GameState::Playing {
             hit_flash * 0.28
         } else {
@@ -896,7 +1136,7 @@ pub fn update_hud_gameplay(
         );
     }
 
-    if let Ok((mut text, mut color)) = text_set.p2().single_mut() {
+    if let Ok(mut text) = text_set.p2().single_mut() {
         let audio_tag = if sound.is_muted() {
             "Son : MUET"
         } else if sound.is_backend_active() {
@@ -904,19 +1144,10 @@ pub fn update_hud_gameplay(
         } else {
             "Son : AUTO"
         };
-        **text = format!(
-            "PV : {} / {}  |  {}  |  {}",
-            hp,
-            max_hp,
-            audio_tag,
-            video_cfg.video.resolution.label()
+        set_text(
+            &mut text,
+            format!("{}  •  {}", audio_tag, video_cfg.video.resolution.label()),
         );
-        color.0 = hp_color;
-    }
-
-    if let Ok((mut bar_node, mut bar_bg)) = bars_set.p0().single_mut() {
-        bar_node.width = Val::Percent(hp_ratio * 100.0);
-        *bar_bg = BackgroundColor(hp_color);
     }
 
     if let Ok(mut text) = text_set.p3().single_mut() {
@@ -930,83 +1161,13 @@ pub fn update_hud_gameplay(
 
     if let Some(blaster) = blaster {
         let wdef = weapon_catalog.get(blaster.weapon_index);
-        let live_acc_label = wdef
-            .accuracy
-            .effective_label(blaster.ads_blend, blaster.dynamic_bloom_deg);
         let max_bloom = (wdef.accuracy.max_spread_at(blaster.ads_blend)
             - wdef.accuracy.base_spread_at(blaster.ads_blend))
         .max(0.25);
         let bloom_ratio = (blaster.dynamic_bloom_deg / max_bloom).clamp(0.0, 1.0);
 
-        if let Ok((mut w_text, mut w_col)) = text_set.p4().single_mut() {
-            let sight_tag = if wdef.ads.red_dot_reticle && blaster.ads_blend >= 0.5 {
-                "  •  RED DOT"
-            } else if wdef.ads.enabled {
-                "  •  [Clic Droit : Red Dot]"
-            } else {
-                ""
-            };
-            **w_text = format!(
-                "{}  [Puissance : {} • Cadence : {} • Précision : {}]{}",
-                wdef.name, wdef.firepower.label, wdef.fire_rate.label, live_acc_label, sight_tag
-            );
-            w_col.0 = if bloom_ratio > 0.60 {
-                Color::srgb(1.0, 0.58, 0.44)
-            } else if wdef.ads.red_dot_reticle && blaster.ads_blend >= 0.5 {
-                Color::srgb(0.56, 0.98, 0.78)
-            } else {
-                Color::srgb(0.76, 0.94, 1.0)
-            };
-        }
-
-        let switch_hint = if weapon_catalog.weapons.len() > 1 {
-            format!("   [1-{} / Molette : Arme]", weapon_catalog.weapons.len())
-        } else {
-            String::new()
-        };
-
-        let (ammo_label, ammo_color, bar_pct) = if blaster.is_reloading {
-            let pct = blaster.reload_progress() * 100.0;
-            (
-                format!("RECHARGEMENT... ({:.0}%)", pct),
-                Color::srgb(1.0, 0.84, 0.28),
-                pct,
-            )
-        } else {
-            let ratio =
-                (blaster.ammo_in_mag as f32 / blaster.magazine_capacity.max(1) as f32).clamp(0.0, 1.0);
-            let col = if blaster.ammo_in_mag <= 5 {
-                Color::srgb(1.0, 0.42, 0.62)
-            } else if blaster.ammo_in_mag <= 10 {
-                Color::srgb(1.0, 0.86, 0.30)
-            } else {
-                Color::srgb(0.45, 0.94, 1.0)
-            };
-            (
-                format!(
-                    "Chargeur : {} / {}   [{} : Recharger]{}",
-                    blaster.ammo_in_mag,
-                    blaster.magazine_capacity,
-                    controls.reload_weapon_label,
-                    switch_hint
-                ),
-                col,
-                ratio * 100.0,
-            )
-        };
-
-        if let Ok((mut a_text, mut a_col)) = text_set.p5().single_mut() {
-            **a_text = ammo_label;
-            a_col.0 = ammo_color;
-        }
-
-        if let Ok((mut bar_node, mut bar_bg)) = bars_set.p1().single_mut() {
-            bar_node.width = Val::Percent(bar_pct);
-            *bar_bg = BackgroundColor(ammo_color);
-        }
-
         let in_red_dot = wdef.ads.red_dot_reticle && blaster.ads_blend > 0.02;
-        if let Ok((mut node, mut bg, mut border)) = bars_set.p2().single_mut() {
+        if let Ok((mut node, mut bg, mut border)) = bars_set.p0().single_mut() {
             // En visée Red Dot, le viseur 2D s'efface en douceur au profit du réticule holographique 3D centré
             let hip_alpha = if in_red_dot {
                 (1.0 - blaster.ads_blend / 0.75).clamp(0.0, 1.0)
@@ -1029,7 +1190,7 @@ pub fn update_hud_gameplay(
             *border = BorderColor(border_col.with_alpha(hip_alpha));
         }
 
-        if let Ok((mut hit_text, mut hit_col)) = text_set.p6().single_mut() {
+        if let Ok((mut hit_text, mut hit_col)) = text_set.p4().single_mut() {
             if current_state == GameState::Playing
                 && blaster.hit_feedback_timer > 0.0
                 && let Some(zone) = blaster.last_hit_zone
@@ -1063,7 +1224,7 @@ pub fn update_hud_gameplay(
             }
         }
 
-        if let Ok((mut ring_node, mut ring_border)) = bars_set.p3().single_mut() {
+        if let Ok((mut ring_node, mut ring_border)) = bars_set.p1().single_mut() {
             if in_red_dot && bloom_ratio > 0.06 {
                 let ring_diam = 26.0 + blaster.effective_spread_deg * 22.0;
                 let ring_alpha = (blaster.ads_blend * bloom_ratio * 0.78).clamp(0.0, 0.78);
@@ -1074,6 +1235,370 @@ pub fn update_hud_gameplay(
                 *ring_border = BorderColor(Color::srgba(1.0, 0.22, 0.16, 0.0));
             }
         }
+    }
+}
+
+/// Remplace le texte uniquement s'il a changé (évite un re-layout du texte à chaque frame).
+fn set_text(text: &mut Mut<'_, Text>, value: String) {
+    if text.0 != value {
+        text.0 = value;
+    }
+}
+
+fn lerp_color(a: Color, b: Color, t: f32) -> Color {
+    let (a, b, t) = (a.to_srgba(), b.to_srgba(), t.clamp(0.0, 1.0));
+    Color::srgba(
+        a.red + (b.red - a.red) * t,
+        a.green + (b.green - a.green) * t,
+        a.blue + (b.blue - a.blue) * t,
+        a.alpha + (b.alpha - a.alpha) * t,
+    )
+}
+
+fn hp_state_color(ratio: f32) -> Color {
+    if ratio > 0.6 {
+        Color::srgb(0.36, 0.96, 0.62)
+    } else if ratio > 0.3 {
+        HUD_AMBER
+    } else {
+        HUD_CRITICAL
+    }
+}
+
+/// État d'animation local du HUD Santé / Munitions.
+#[derive(Default)]
+pub struct HudVitalsAnim {
+    initialized: bool,
+    clock: f32,
+    hp_display: f32,
+    hp_trail: f32,
+    trail_hold: f32,
+    last_hp: i32,
+    last_weapon: Option<usize>,
+    weapon_switch_flash: f32,
+    last_ammo: u32,
+    ammo_kick: f32,
+}
+
+/// Met à jour les blocs Santé (bas gauche) et Arme / Munitions (bas droite) :
+/// jauge segmentée avec traînée de dégâts, pulsation en PV critiques, compteur XXL,
+/// rangée de balles, emplacements d'armes et indice de rechargement contextuel.
+pub fn update_hud_vitals(
+    time: Res<Time>,
+    controls: Res<ResolvedControls>,
+    weapon_catalog: Res<WeaponCatalog>,
+    blaster: Option<Res<BlasterState>>,
+    player_q: Query<&Player>,
+    mut anim: Local<HudVitalsAnim>,
+    mut texts: ParamSet<(
+        Query<(&mut Text, &mut TextColor), With<HpValueText>>,
+        Query<&mut Text, With<HpMaxText>>,
+        Query<(&mut Text, &mut TextColor), With<WeaponNameText>>,
+        Query<(&mut Text, &mut TextColor), With<WeaponStatsText>>,
+        Query<(&mut Text, &mut TextColor), With<AmmoCountText>>,
+        Query<&mut Text, With<AmmoCapacityText>>,
+        Query<(&mut Text, &mut TextColor), With<AmmoHintText>>,
+        Query<(&WeaponSlotChipText, &mut TextColor)>,
+    )>,
+    mut nodes: ParamSet<(
+        Query<(&mut Node, &mut BackgroundColor), With<HpBarFill>>,
+        Query<&mut Node, With<HpBarTrail>>,
+        Query<&mut BackgroundColor, With<HpCrossPart>>,
+        Query<(&mut BackgroundColor, &mut BorderColor), With<HealthPanel>>,
+        Query<(&mut BackgroundColor, &mut BorderColor), With<WeaponPanel>>,
+        Query<(&AmmoPip, &mut Node, &mut BackgroundColor)>,
+        Query<(&WeaponSlotChip, &mut Node, &mut BackgroundColor, &mut BorderColor)>,
+        Query<&mut Node, With<WeaponSlotsRow>>,
+    )>,
+) {
+    let dt = time.delta_secs();
+    anim.clock += dt;
+    let clock = anim.clock;
+
+    // ---------------------------------------------------------------- Santé
+    let (hp, max_hp, hit_flash) = player_q
+        .single()
+        .map(|p| (p.hp, p.max_hp, p.hit_flash))
+        .unwrap_or((PLAYER_MAX_HP, PLAYER_MAX_HP, 0.0));
+    let hp_ratio = (hp as f32 / max_hp.max(1) as f32).clamp(0.0, 1.0);
+
+    if !anim.initialized {
+        anim.initialized = true;
+        anim.hp_display = hp_ratio;
+        anim.hp_trail = hp_ratio;
+        anim.last_hp = hp;
+    }
+    if hp < anim.last_hp {
+        // Perte de PV : la traînée reste figée un court instant avant de rattraper la jauge
+        anim.trail_hold = 0.45;
+    }
+    anim.last_hp = hp;
+
+    // Baisse instantanée, remontée (soin / réapparition) animée
+    if hp_ratio < anim.hp_display {
+        anim.hp_display = hp_ratio;
+    } else {
+        anim.hp_display = (anim.hp_display + dt * 1.6).min(hp_ratio);
+    }
+    if anim.hp_trail <= anim.hp_display {
+        anim.hp_trail = anim.hp_display;
+    } else if anim.trail_hold > 0.0 {
+        anim.trail_hold -= dt;
+    } else {
+        let step = ((anim.hp_trail - anim.hp_display) * 5.0).max(0.35) * dt;
+        anim.hp_trail = (anim.hp_trail - step).max(anim.hp_display);
+    }
+
+    let critical = hp > 0 && hp_ratio <= 0.3;
+    let pulse = if critical {
+        0.5 + 0.5 * (clock * 7.0).sin()
+    } else {
+        0.0
+    };
+    let flash = hit_flash.clamp(0.0, 1.0);
+    let hp_col = hp_state_color(hp_ratio);
+    let hp_col_live = lerp_color(hp_col, Color::WHITE, pulse * 0.35);
+
+    if let Ok((mut text, mut color)) = texts.p0().single_mut() {
+        set_text(&mut text, format!("{}", hp.max(0)));
+        let base = if hp_ratio > 0.6 { HUD_WHITE } else { hp_col_live };
+        color.0 = lerp_color(base, HUD_CRITICAL, flash * 0.8);
+    }
+    if let Ok(mut text) = texts.p1().single_mut() {
+        set_text(&mut text, format!("/ {}", max_hp));
+    }
+
+    if let Ok((mut node, mut bg)) = nodes.p0().single_mut() {
+        let w = Val::Percent(anim.hp_display * 100.0);
+        if node.width != w {
+            node.width = w;
+        }
+        bg.0 = hp_col_live;
+    }
+    if let Ok(mut node) = nodes.p1().single_mut() {
+        let w = Val::Percent(anim.hp_trail * 100.0);
+        if node.width != w {
+            node.width = w;
+        }
+    }
+    for mut bg in nodes.p2().iter_mut() {
+        bg.0 = hp_col_live;
+    }
+    if let Ok((mut bg, mut border)) = nodes.p3().single_mut() {
+        bg.0 = lerp_color(
+            hud_panel_bg(),
+            Color::srgba(0.42, 0.05, 0.14, 0.66),
+            (flash * 0.7 + pulse * 0.45).min(1.0),
+        );
+        border.0 = hp_col_live;
+    }
+
+    // ---------------------------------------------------- Arme & munitions
+    let Some(blaster) = blaster else {
+        return;
+    };
+    let n_weapons = weapon_catalog.weapons.len();
+    let wdef = weapon_catalog.get(blaster.weapon_index);
+
+    if anim.last_weapon != Some(blaster.weapon_index) {
+        if anim.last_weapon.is_some() {
+            anim.weapon_switch_flash = 1.0;
+        }
+        anim.last_weapon = Some(blaster.weapon_index);
+        anim.last_ammo = blaster.ammo_in_mag;
+    }
+    anim.weapon_switch_flash = (anim.weapon_switch_flash - dt * 2.5).max(0.0);
+    if blaster.ammo_in_mag < anim.last_ammo {
+        anim.ammo_kick = 1.0;
+    }
+    anim.last_ammo = blaster.ammo_in_mag;
+    anim.ammo_kick = (anim.ammo_kick - dt * 8.0).max(0.0);
+    let switch_flash = anim.weapon_switch_flash;
+    let kick = anim.ammo_kick;
+
+    let cap = blaster.magazine_capacity.max(1);
+    let ammo = blaster.ammo_in_mag.min(cap);
+    let ammo_ratio = ammo as f32 / cap as f32;
+    let reload_pct = blaster.reload_progress().clamp(0.0, 1.0);
+    let empty = ammo == 0 && !blaster.is_reloading;
+    let low = ammo_ratio <= 0.4;
+
+    let accent = if blaster.is_reloading {
+        HUD_AMBER
+    } else if empty || ammo_ratio <= 0.2 {
+        HUD_CRITICAL
+    } else if low {
+        HUD_AMBER
+    } else {
+        HUD_CYAN
+    };
+
+    // Nom de l'arme (flash de couleur lors d'un changement d'arme)
+    if let Ok((mut text, mut color)) = texts.p2().single_mut() {
+        set_text(&mut text, wdef.name.to_uppercase());
+        color.0 = lerp_color(HUD_WHITE, accent, switch_flash);
+    }
+
+    // Statistiques compactes + état de visée
+    let max_bloom = (wdef.accuracy.max_spread_at(blaster.ads_blend)
+        - wdef.accuracy.base_spread_at(blaster.ads_blend))
+    .max(0.25);
+    let bloom_ratio = (blaster.dynamic_bloom_deg / max_bloom).clamp(0.0, 1.0);
+    let in_red_dot = wdef.ads.red_dot_reticle && blaster.ads_blend >= 0.5;
+    if let Ok((mut text, mut color)) = texts.p3().single_mut() {
+        let live_acc_label = wdef
+            .accuracy
+            .effective_label(blaster.ads_blend, blaster.dynamic_bloom_deg);
+        let sight_tag = if in_red_dot {
+            "  •  RED DOT"
+        } else if wdef.ads.enabled {
+            "  •  Clic droit : Red Dot"
+        } else {
+            ""
+        };
+        set_text(
+            &mut text,
+            format!(
+                "Puissance {}  •  Cadence {}  •  Précision {}{}",
+                wdef.firepower.label, wdef.fire_rate.label, live_acc_label, sight_tag
+            ),
+        );
+        color.0 = if bloom_ratio > 0.60 {
+            Color::srgb(1.0, 0.62, 0.46)
+        } else if in_red_dot {
+            Color::srgb(0.56, 0.98, 0.78)
+        } else {
+            hud_label_color()
+        };
+    }
+
+    // Compteur XXL
+    if let Ok((mut text, mut color)) = texts.p4().single_mut() {
+        set_text(&mut text, format!("{}", ammo));
+        let base = if low || blaster.is_reloading {
+            accent
+        } else {
+            HUD_WHITE
+        };
+        let base = if empty {
+            lerp_color(HUD_CRITICAL, Color::WHITE, 0.25 + 0.25 * (clock * 8.0).sin())
+        } else {
+            base
+        };
+        color.0 = lerp_color(base, HUD_CYAN, kick * 0.5);
+    }
+    if let Ok(mut text) = texts.p5().single_mut() {
+        set_text(&mut text, format!("/ {}", cap));
+    }
+
+    // Indice de rechargement contextuel (place réservée pour éviter tout saut de mise en page)
+    if let Ok((mut text, mut color)) = texts.p6().single_mut() {
+        let key = &controls.reload_weapon_label;
+        let (label, col) = if blaster.is_reloading {
+            (
+                format!("RECHARGEMENT  {:.0} %", reload_pct * 100.0),
+                HUD_AMBER,
+            )
+        } else if empty {
+            (
+                format!("[{}]  RECHARGER", key),
+                HUD_CRITICAL.with_alpha(0.55 + 0.45 * (clock * 8.0).sin().abs()),
+            )
+        } else if low {
+            (format!("[{}]  RECHARGER", key), HUD_AMBER.with_alpha(0.9))
+        } else {
+            (format!("[{}]  RECHARGER", key), Color::NONE)
+        };
+        set_text(&mut text, label);
+        color.0 = col;
+    }
+
+    // Rangée de balles : les cartouches restantes sont regroupées à droite,
+    // pendant le rechargement la rangée se remplit progressivement.
+    let pip_count = (cap as usize).clamp(1, MAX_AMMO_PIPS);
+    let filled = if blaster.is_reloading {
+        (reload_pct * pip_count as f32).floor() as usize
+    } else if cap as usize <= MAX_AMMO_PIPS {
+        ammo as usize
+    } else {
+        (ammo_ratio * pip_count as f32).ceil() as usize
+    }
+    .min(pip_count);
+    let pip_w = ((AMMO_PIP_ROW_WIDTH - AMMO_PIP_GAP * (pip_count as f32 - 1.0)) / pip_count as f32)
+        .clamp(2.0, 14.0);
+    let empty_pip = Color::srgba(1.0, 1.0, 1.0, 0.12);
+    let filled_pip = if blaster.is_reloading {
+        HUD_AMBER.with_alpha(0.85)
+    } else {
+        accent
+    };
+    for (pip, mut node, mut bg) in nodes.p5().iter_mut() {
+        let display = if pip.index < pip_count {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if node.display != display {
+            node.display = display;
+        }
+        if node.width != Val::Px(pip_w) {
+            node.width = Val::Px(pip_w);
+        }
+        bg.0 = if pip.index >= pip_count - filled {
+            filled_pip
+        } else {
+            empty_pip
+        };
+    }
+
+    if let Ok((mut bg, mut border)) = nodes.p4().single_mut() {
+        bg.0 = lerp_color(
+            hud_panel_bg(),
+            accent.with_alpha(0.30),
+            switch_flash * 0.8,
+        );
+        border.0 = accent;
+    }
+
+    // Emplacements d'armes
+    let show_slots = n_weapons > 1;
+    if let Ok(mut node) = nodes.p7().single_mut() {
+        let display = if show_slots {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if node.display != display {
+            node.display = display;
+        }
+    }
+    for (chip, mut node, mut bg, mut border) in nodes.p6().iter_mut() {
+        let display = if chip.index < n_weapons {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if node.display != display {
+            node.display = display;
+        }
+        let active = chip.index == blaster.weapon_index;
+        bg.0 = if active {
+            accent.with_alpha(0.92)
+        } else {
+            Color::srgba(1.0, 1.0, 1.0, 0.04)
+        };
+        border.0 = if active {
+            accent
+        } else {
+            Color::srgba(1.0, 1.0, 1.0, 0.22)
+        };
+    }
+    for (chip_text, mut color) in texts.p7().iter_mut() {
+        color.0 = if chip_text.index == blaster.weapon_index {
+            Color::srgb(0.04, 0.05, 0.10)
+        } else {
+            Color::srgba(1.0, 1.0, 1.0, 0.6)
+        };
     }
 }
 

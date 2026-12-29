@@ -25,6 +25,7 @@ use enemy::{
 };
 use hud::{
     handle_hud_buttons, install_ui_fonts, setup_hud, update_hud_gameplay, update_hud_overlays,
+    update_hud_vitals,
 };
 use loot::{LootDropProbabilities, setup_loot_assets, update_loot_items};
 use map::{MapCatalog, animate_arena_scenery, setup_initial_map_preview};
@@ -147,6 +148,7 @@ fn main() {
                     update_effects,
                     animate_arena_scenery,
                     update_hud_gameplay,
+                    update_hud_vitals,
                     update_hud_overlays,
                 )
                     .chain(),

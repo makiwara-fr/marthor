@@ -55,6 +55,7 @@ move_left = "Q"
 move_right = "D"
 jump = "Space"
 sprint = "ShiftLeft"
+crouch = "ControlLeft"
 pause = "Escape"
 toggle_fullscreen = "F11"
 toggle_mute = "M"
@@ -89,6 +90,7 @@ music_volume = 0.30
 | Recharger le chargeur (25 coups) | `R` (ou automatique à `0/25`) |
 | Sauter | `Espace` |
 | Sprinter | `Shift` gauche |
+| S'accroupir (+30 % précision) | `Ctrl` gauche |
 | Pause / Libérer le curseur | `Échap` |
 | Plein écran | `F11` |
 | Couper / activer le son | `M` |

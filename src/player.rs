@@ -8,9 +8,19 @@ use crate::map::{ArenaMap, MapCatalog, SunLight};
 use crate::weapon::{BlasterState, WeaponCatalog};
 
 pub const PLAYER_EYE_HEIGHT: f32 = 1.65;
+pub const PLAYER_CROUCH_EYE_HEIGHT: f32 = 1.05;
 pub const PLAYER_RADIUS: f32 = 0.55;
 pub const PLAYER_HEIGHT: f32 = 1.85;
+pub const PLAYER_CROUCH_HEIGHT: f32 = 1.20;
+/// S'accroupir améliore la précision de +30 % (réduit la dispersion angulaire de 30 %).
+pub const PLAYER_CROUCH_ACCURACY_BONUS: f32 = 0.30;
 pub const PLAYER_MAX_HP: i32 = 100;
+
+/// Multiplicateur appliqué à la dispersion de l'arme selon l'avancement de la posture accroupie
+/// (`0.0` = debout -> `1.0`, `1.0` = accroupi -> `0.70`, soit +30 % de précision).
+pub fn crouch_spread_multiplier(crouch_blend: f32) -> f32 {
+    1.0 - PLAYER_CROUCH_ACCURACY_BONUS * crouch_blend.clamp(0.0, 1.0)
+}
 
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum GameState {
@@ -131,12 +141,25 @@ pub struct Player {
     pub velocity_y: f32,
     pub knockback: Vec3,
     pub grounded: bool,
+    pub is_crouching: bool,
+    pub crouch_blend: f32,
     pub walk_bob: f32,
     pub horizontal_speed: f32,
     pub hp: i32,
     pub max_hp: i32,
     pub hit_flash: f32,
     pub boop_invuln_timer: f32,
+}
+
+impl Player {
+    pub fn current_height(&self) -> f32 {
+        PLAYER_HEIGHT + (PLAYER_CROUCH_HEIGHT - PLAYER_HEIGHT) * self.crouch_blend.clamp(0.0, 1.0)
+    }
+
+    pub fn current_eye_height(&self) -> f32 {
+        PLAYER_EYE_HEIGHT
+            + (PLAYER_CROUCH_EYE_HEIGHT - PLAYER_EYE_HEIGHT) * self.crouch_blend.clamp(0.0, 1.0)
+    }
 }
 
 #[derive(Component)]
@@ -172,6 +195,8 @@ pub fn spawn_player(
                 velocity_y: 0.0,
                 knockback: Vec3::ZERO,
                 grounded: true,
+                is_crouching: false,
+                crouch_blend: 0.0,
                 walk_bob: 0.0,
                 horizontal_speed: 0.0,
                 hp: PLAYER_MAX_HP,
@@ -499,10 +524,25 @@ pub fn player_move(
         })
         .unwrap_or((0.0, 1.0));
 
+    let wants_crouch = controls.pressed(&controls.crouch, &physical_keys, &logical_keys);
+    player.is_crouching = wants_crouch;
+    let crouch_target = if player.is_crouching { 1.0 } else { 0.0 };
+    let crouch_speed = 11.0;
+    if player.crouch_blend < crouch_target {
+        player.crouch_blend = (player.crouch_blend + dt * crouch_speed).min(crouch_target);
+    } else if player.crouch_blend > crouch_target {
+        player.crouch_blend = (player.crouch_blend - dt * crouch_speed).max(crouch_target);
+    }
+
     let move_dir = (forward * input.y + right * input.x).normalize_or_zero();
-    let sprinting = ads_blend < 0.15
+    let sprinting = !player.is_crouching
+        && ads_blend < 0.15
         && controls.pressed(&controls.sprint, &physical_keys, &logical_keys);
-    let base_speed = if sprinting { 12.6 } else { 8.6 };
+    let base_speed = if sprinting {
+        12.6
+    } else {
+        8.6 + (4.8 - 8.6) * player.crouch_blend
+    };
     let speed = base_speed * (1.0 - ads_blend * (1.0 - ads_move_mult));
 
     let mut next_pos = tf.translation + (move_dir * speed + player.knockback) * dt;
@@ -517,7 +557,8 @@ pub fn player_move(
     player.velocity_y -= 21.5 * dt;
     next_pos.y += player.velocity_y * dt;
 
-    next_pos = arena.resolve_horizontal_circle(next_pos, PLAYER_RADIUS, next_pos.y, PLAYER_HEIGHT);
+    next_pos =
+        arena.resolve_horizontal_circle(next_pos, PLAYER_RADIUS, next_pos.y, player.current_height());
 
     let ground_y =
         arena.ground_height_under(next_pos.x, next_pos.z, PLAYER_RADIUS, tf.translation.y);
@@ -535,15 +576,18 @@ pub fn player_move(
     tf.translation = next_pos;
 
     if let Ok(mut cam_tf) = camera_q.single_mut() {
+        let eye_height = player.current_eye_height();
         if player.grounded && player.horizontal_speed > 0.6 {
             player.walk_bob += dt * (7.5 + player.horizontal_speed * 0.45);
-            let bob_amp = 0.055 * (1.0 - 0.80 * ads_blend);
-            cam_tf.translation.y = PLAYER_EYE_HEIGHT + player.walk_bob.sin().abs() * bob_amp;
+            let bob_amp =
+                0.055 * (1.0 - 0.80 * ads_blend) * (1.0 - 0.35 * player.crouch_blend);
+            let target_y = eye_height + player.walk_bob.sin().abs() * bob_amp;
+            cam_tf.translation.y = cam_tf.translation.y.lerp(target_y, (18.0 * dt).min(1.0));
         } else {
             cam_tf.translation.y = cam_tf
                 .translation
                 .y
-                .lerp(PLAYER_EYE_HEIGHT, (10.0 * dt).min(1.0));
+                .lerp(eye_height, (14.0 * dt).min(1.0));
         }
     }
 }
@@ -566,5 +610,37 @@ mod tests {
             MatchSession::evaluate_timeout_outcome(2, 6),
             MatchOutcome::DefeatByScore
         );
+    }
+
+    #[test]
+    fn crouch_improves_accuracy_by_thirty_percent_and_lowers_camera() {
+        assert!((crouch_spread_multiplier(0.0) - 1.0).abs() < 1e-6);
+        assert!((crouch_spread_multiplier(1.0) - 0.70).abs() < 1e-6);
+        assert!((crouch_spread_multiplier(0.5) - 0.85).abs() < 1e-6);
+
+        let mut player = Player {
+            yaw: 0.0,
+            pitch: 0.0,
+            velocity_y: 0.0,
+            knockback: Vec3::ZERO,
+            grounded: true,
+            is_crouching: false,
+            crouch_blend: 0.0,
+            walk_bob: 0.0,
+            horizontal_speed: 0.0,
+            hp: PLAYER_MAX_HP,
+            max_hp: PLAYER_MAX_HP,
+            hit_flash: 0.0,
+            boop_invuln_timer: 0.0,
+        };
+        assert!((player.current_eye_height() - PLAYER_EYE_HEIGHT).abs() < 1e-6);
+        assert!((player.current_height() - PLAYER_HEIGHT).abs() < 1e-6);
+
+        player.is_crouching = true;
+        player.crouch_blend = 1.0;
+        assert!((player.current_eye_height() - PLAYER_CROUCH_EYE_HEIGHT).abs() < 1e-6);
+        assert!((player.current_height() - PLAYER_CROUCH_HEIGHT).abs() < 1e-6);
+        assert!(player.current_eye_height() < PLAYER_EYE_HEIGHT);
+        assert!(player.current_height() < PLAYER_HEIGHT);
     }
 }

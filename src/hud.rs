@@ -1042,10 +1042,11 @@ pub fn handle_hud_buttons(
 
 fn format_short_controls(controls: &ResolvedControls, video_cfg: &VideoAudioConfig) -> String {
     format!(
-        "Contrôles : {} ({})  |  Saut : {}  |  Tir : Clic {:?}  |  Viser : Clic {:?}  |  Arme : 1-2 / Molette  |  Recharger : {}  |  Vidéo : {}",
+        "Contrôles : {} ({})  |  Saut : {}  |  Accroupir : {}  |  Tir : Clic {:?}  |  Viser : Clic {:?}  |  Arme : 1-2 / Molette  |  Recharger : {}  |  Vidéo : {}",
         controls.move_label,
         controls.layout_preset.display_name(),
         controls.jump_label,
+        controls.crouch_label,
         controls.fire_button,
         controls.aim_button,
         controls.reload_weapon_label,
@@ -1060,7 +1061,7 @@ fn format_pause_summary(controls: &ResolvedControls, video_cfg: &VideoAudioConfi
     };
     format!(
         "Clavier ({}) : {}  |  Flèches : {}  |  Mode : {}\n\
-         Sauter : {}  |  Sprinter : {}  |  Tirer : Clic {:?}  |  Visée Red Dot : Clic {:?}  |  Arme : 1-2 / Molette  |  Recharger : {}\n\
+         Sauter : {}  |  Sprinter : {}  |  Accroupir : {} (+30% précision)  |  Tirer : Clic {:?}  |  Visée Red Dot : Clic {:?}  |  Arme : 1-2 / Molette  |  Recharger : {}\n\
          Pause : {}  |  Son : {}  |  Plein écran : F11  |  Recharger TOML : {}\n\
          Vidéo : {}",
         controls.layout_preset.display_name(),
@@ -1069,6 +1070,7 @@ fn format_pause_summary(controls: &ResolvedControls, video_cfg: &VideoAudioConfi
         mode_label,
         controls.jump_label,
         controls.sprint_label,
+        controls.crouch_label,
         controls.fire_button,
         controls.aim_button,
         controls.reload_weapon_label,
@@ -1316,10 +1318,10 @@ pub fn update_hud_vitals(
     let clock = anim.clock;
 
     // ---------------------------------------------------------------- Santé
-    let (hp, max_hp, hit_flash) = player_q
+    let (hp, max_hp, hit_flash, is_crouching) = player_q
         .single()
-        .map(|p| (p.hp, p.max_hp, p.hit_flash))
-        .unwrap_or((PLAYER_MAX_HP, PLAYER_MAX_HP, 0.0));
+        .map(|p| (p.hp, p.max_hp, p.hit_flash, p.is_crouching || p.crouch_blend > 0.5))
+        .unwrap_or((PLAYER_MAX_HP, PLAYER_MAX_HP, 0.0, false));
     let hp_ratio = (hp as f32 / max_hp.max(1) as f32).clamp(0.0, 1.0);
 
     if !anim.initialized {
@@ -1456,16 +1458,21 @@ pub fn update_hud_vitals(
         } else {
             ""
         };
+        let crouch_tag = if is_crouching {
+            "  •  ACCROUPI (+30%)"
+        } else {
+            ""
+        };
         set_text(
             &mut text,
             format!(
-                "Puissance {}  •  Cadence {}  •  Précision {}{}",
-                wdef.firepower.label, wdef.fire_rate.label, live_acc_label, sight_tag
+                "Puissance {}  •  Cadence {}  •  Précision {}{}{}",
+                wdef.firepower.label, wdef.fire_rate.label, live_acc_label, sight_tag, crouch_tag
             ),
         );
         color.0 = if bloom_ratio > 0.60 {
             Color::srgb(1.0, 0.62, 0.46)
-        } else if in_red_dot {
+        } else if in_red_dot || is_crouching {
             Color::srgb(0.56, 0.98, 0.78)
         } else {
             hud_label_color()

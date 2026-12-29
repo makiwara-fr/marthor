@@ -12,9 +12,9 @@ use crate::effects::{
 use crate::loot::{LootAssets, LootDropProbabilities, LootItem, try_spawn_enemy_loot};
 use crate::map::{ArenaMap, MapCatalog, MapEntity, spawn_map_environment};
 use crate::player::{
-    GameState, MatchOutcome, MatchSession, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_MAX_HP,
-    PLAYER_RADIUS, Player, PlayerCamera, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage,
-    grab_cursor, release_cursor,
+    GameState, MatchOutcome, MatchSession, PLAYER_EYE_HEIGHT, PLAYER_MAX_HP, PLAYER_RADIUS, Player,
+    PlayerCamera, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage, grab_cursor,
+    release_cursor,
 };
 use crate::weapon::{BlasterState, ChromaProjectile, HitZone, WeaponCatalog};
 
@@ -317,6 +317,8 @@ pub fn handle_start_map_match(
         player.velocity_y = 0.0;
         player.knockback = Vec3::ZERO;
         player.grounded = true;
+        player.is_crouching = false;
+        player.crouch_blend = 0.0;
         tf.translation = new_arena.team_spawn_pos;
         tf.rotation = Quat::from_rotation_y(new_arena.team_spawn_yaw);
     }
@@ -1147,7 +1149,7 @@ pub fn update_orc_projectiles(
 
             let horiz_dist = Vec2::new(next.x - player_pos.x, next.z - player_pos.z).length();
             let in_height =
-                next.y >= player_pos.y - 0.1 && next.y <= player_pos.y + PLAYER_HEIGHT + 0.15;
+                next.y >= player_pos.y - 0.1 && next.y <= player_pos.y + player.current_height() + 0.15;
 
             if horiz_dist <= PLAYER_RADIUS + 0.24 && in_height {
                 tf.translation = next;
@@ -1235,6 +1237,8 @@ fn respawn_player_at_team_spawn(
     player.velocity_y = 0.0;
     player.knockback = Vec3::ZERO;
     player.grounded = true;
+    player.is_crouching = false;
+    player.crouch_blend = 0.0;
     player.yaw = arena.team_spawn_yaw;
     player.pitch = -0.04;
 

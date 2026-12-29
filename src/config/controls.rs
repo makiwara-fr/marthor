@@ -101,6 +101,8 @@ pub struct KeyBindingsConfig {
     pub jump: String,
     #[serde(default = "default_sprint")]
     pub sprint: String,
+    #[serde(default = "default_crouch")]
+    pub crouch: String,
     #[serde(default = "default_reload_weapon")]
     pub reload_weapon: String,
     #[serde(default = "default_pause")]
@@ -122,6 +124,7 @@ impl Default for KeyBindingsConfig {
             move_right: default_right(),
             jump: default_jump(),
             sprint: default_sprint(),
+            crouch: default_crouch(),
             reload_weapon: default_reload_weapon(),
             pause: default_pause(),
             toggle_fullscreen: default_fullscreen(),
@@ -264,6 +267,7 @@ impl ControlsConfig {
             move_right: right,
             jump: parse_binding(&self.bindings.jump, mode, preset, KeyCode::Space),
             sprint: parse_binding(&self.bindings.sprint, mode, preset, KeyCode::ShiftLeft),
+            crouch: parse_binding(&self.bindings.crouch, mode, preset, KeyCode::ControlLeft),
             reload_weapon: parse_binding(
                 &self.bindings.reload_weapon,
                 mode,
@@ -282,6 +286,7 @@ impl ControlsConfig {
             move_label,
             jump_label: self.bindings.jump.clone(),
             sprint_label: self.bindings.sprint.clone(),
+            crouch_label: self.bindings.crouch.clone(),
             reload_weapon_label: self.bindings.reload_weapon.clone(),
             pause_label: self.bindings.pause.clone(),
             mute_label: self.bindings.toggle_mute.clone(),
@@ -312,6 +317,7 @@ pub struct ResolvedControls {
     pub move_right: KeyBinding,
     pub jump: KeyBinding,
     pub sprint: KeyBinding,
+    pub crouch: KeyBinding,
     pub reload_weapon: KeyBinding,
     pub pause: KeyBinding,
     pub toggle_fullscreen: KeyBinding,
@@ -320,6 +326,7 @@ pub struct ResolvedControls {
     pub move_label: String,
     pub jump_label: String,
     pub sprint_label: String,
+    pub crouch_label: String,
     pub reload_weapon_label: String,
     pub pause_label: String,
     pub mute_label: String,
@@ -597,6 +604,9 @@ fn default_jump() -> String {
 fn default_sprint() -> String {
     "ShiftLeft".to_string()
 }
+fn default_crouch() -> String {
+    "ControlLeft".to_string()
+}
 fn default_reload_weapon() -> String {
     "R".to_string()
 }
@@ -628,6 +638,7 @@ mod tests {
         assert_eq!(resolved.move_label, "Z Q S D");
         assert!(matches!(resolved.move_forward, KeyBinding::Physical(KeyCode::KeyW)));
         assert!(matches!(resolved.move_left, KeyBinding::Physical(KeyCode::KeyA)));
+        assert!(matches!(resolved.crouch, KeyBinding::Physical(KeyCode::ControlLeft)));
     }
 
     #[test]

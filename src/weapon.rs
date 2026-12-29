@@ -13,7 +13,9 @@ use crate::audio::{SoundEffect, SoundEngine};
 use crate::config::{LogicalKeyState, ResolvedControls, VideoAudioConfig};
 use crate::effects::{CHROMA_PALETTE, EffectAssets};
 use crate::map::{ArenaMap, WorldHit};
-use crate::player::{GameState, Player, PlayerCamera, ToastMessage};
+use crate::player::{
+    GameState, Player, PlayerCamera, ToastMessage, crouch_spread_multiplier,
+};
 
 pub const WEAPONS_DIR: &str = "weapons";
 pub const DEFAULT_WEAPON_FILE: &str = "weapons/01_fusil_chromatique.toml";
@@ -1648,18 +1650,22 @@ pub fn handle_weapon_fire_and_reload(
         .sway_offset
         .lerp(blaster.sway_target, (12.0 * dt).min(1.0));
 
-    // Calcul en temps réel de la dispersion effective selon le mouvement / saut et la visée Red Dot
+    // Calcul en temps réel de la dispersion effective selon le mouvement / saut,
+    // la posture accroupie (+30 % de précision) et la visée Red Dot
     let movement_mult = player_q
         .single()
         .map(|p| {
             if !p.grounded {
                 def.accuracy.air_penalty_multiplier
-            } else if p.horizontal_speed > 5.0 {
-                // La marche épaulée en visée Red Dot atténue légèrement la pénalité de déplacement
-                let raw_pen = def.accuracy.move_penalty_multiplier;
-                1.0 + (raw_pen - 1.0) * (1.0 - 0.35 * blaster.ads_blend)
             } else {
-                1.0
+                let move_mult = if p.horizontal_speed > 5.0 {
+                    // La marche épaulée en visée Red Dot atténue légèrement la pénalité de déplacement
+                    let raw_pen = def.accuracy.move_penalty_multiplier;
+                    1.0 + (raw_pen - 1.0) * (1.0 - 0.35 * blaster.ads_blend)
+                } else {
+                    1.0
+                };
+                move_mult * crouch_spread_multiplier(p.crouch_blend)
             }
         })
         .unwrap_or(1.0);
@@ -3049,6 +3055,77 @@ mod tests {
         assert!(
             lh_rack_pos.z > 0.10 && lh_rack_pos.y > 0.0,
             "la main gauche doit remonter tirer le levier d'armement arrière ({lh_rack_pos:?})"
+        );
+    }
+
+    #[test]
+    fn crouching_reduces_weapon_spread_by_thirty_percent() {
+        let w = WeaponDefinition::builtin_fusil_chromatique();
+        let dummy_handle = Handle::<StandardMaterial>::default();
+        let make_state = || {
+            let mut s = BlasterState {
+                weapon_index: 0,
+                ammo_in_mag: 25,
+                magazine_capacity: 25,
+                is_reloading: false,
+                reload_elapsed: 0.0,
+                reload_duration: 1.45,
+                reload_stage_mask: 0,
+                equip_progress: 1.0,
+                cooldown: 0.0,
+                recoil: 0.0,
+                recoil_yaw_kick: 0.0,
+                is_aiming: false,
+                ads_blend: 0.0,
+                fire_cadence_stress: 0.0,
+                time_since_last_shot: 10.0,
+                dynamic_bloom_deg: 0.0,
+                effective_spread_deg: 0.0,
+                sway_offset: Vec2::ZERO,
+                sway_target: Vec2::ZERO,
+                pending_camera_pitch_kick: 0.0,
+                pending_camera_yaw_kick: 0.0,
+                color_index: 0,
+                crosshair_pulse: 0.0,
+                last_hit_zone: None,
+                last_hit_damage: 0.0,
+                hit_feedback_timer: 0.0,
+                skin_dirty: false,
+                prism_material: dummy_handle.clone(),
+                ring_material: dummy_handle.clone(),
+                red_dot_material: dummy_handle.clone(),
+            };
+            s.reset_for_weapon(&w);
+            s
+        };
+
+        let mut standing = make_state();
+        let mut crouched = make_state();
+
+        // Au repos : dispersion accroupie = 70 % de la dispersion debout (+30 % de précision)
+        standing.step_accuracy_recovery(&w, 0.01, crouch_spread_multiplier(0.0));
+        crouched.step_accuracy_recovery(&w, 0.01, crouch_spread_multiplier(1.0));
+        let expected_idle = standing.effective_spread_deg * 0.70;
+        assert!(
+            (crouched.effective_spread_deg - expected_idle).abs() < 1e-4,
+            "accroupi au repos : attendu {}, obtenu {}",
+            expected_idle,
+            crouched.effective_spread_deg
+        );
+
+        // Pendant une rafale : l'amélioration de +30 % reste active
+        for _ in 0..4 {
+            standing.register_shot_accuracy(&w);
+            crouched.register_shot_accuracy(&w);
+            standing.step_accuracy_recovery(&w, 0.12, crouch_spread_multiplier(0.0));
+            crouched.step_accuracy_recovery(&w, 0.12, crouch_spread_multiplier(1.0));
+        }
+        let expected_burst = standing.effective_spread_deg * 0.70;
+        assert!(
+            (crouched.effective_spread_deg - expected_burst).abs() < 1e-4,
+            "accroupi en rafale : attendu {}, obtenu {}",
+            expected_burst,
+            crouched.effective_spread_deg
         );
     }
 }

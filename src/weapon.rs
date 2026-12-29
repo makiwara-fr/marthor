@@ -1,11 +1,8 @@
 use std::fs;
 use std::path::Path;
 
-use bevy::asset::RenderAssetUsages;
-use bevy::image::ImageSampler;
 use bevy::input::mouse::MouseWheel;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +12,14 @@ use crate::effects::{CHROMA_PALETTE, EffectAssets};
 use crate::map::{ArenaMap, WorldHit};
 use crate::player::{
     GameState, Player, PlayerCamera, ToastMessage, crouch_spread_multiplier,
+};
+pub use crate::viewmodel_rig::OperatorHandAssets;
+use crate::viewmodel_rig::{
+    EjectedBrassCasing, MuzzleFlashMesh, OperatorForearm, OperatorUpperArm, ViewmodelRimLight,
+    WeaponPartReciprocatingGroup, WeaponPbrUpgraded, left_wrist_local_anchor,
+    orient_unit_limb_segment, right_wrist_local_anchor, solve_two_bone_arm_ik,
+    spawn_chroma_blaster_mechanical_mounts, spawn_operator_articulated_arms,
+    spawn_operator_left_hand, spawn_operator_right_hand,
 };
 
 pub const WEAPONS_DIR: &str = "weapons";
@@ -656,180 +661,6 @@ pub struct OperatorTriggerFinger {
     pub rest_rot: Quat,
 }
 
-/// Maillages et matériaux PBR partagés pour le rendu 3D des mains, mitaines tactiques et avant-bras de l'opérateur.
-#[derive(Resource, Clone)]
-pub struct OperatorHandAssets {
-    pub unit_sphere: Handle<Mesh>,
-    pub unit_cylinder: Handle<Mesh>,
-    pub unit_box: Handle<Mesh>,
-    pub watch_ring: Handle<Mesh>,
-    pub skin_mat: Handle<StandardMaterial>,
-    pub nail_mat: Handle<StandardMaterial>,
-    pub glove_mat: Handle<StandardMaterial>,
-    pub knuckle_mat: Handle<StandardMaterial>,
-    pub strap_mat: Handle<StandardMaterial>,
-    pub sleeve_mat: Handle<StandardMaterial>,
-    pub cuff_mat: Handle<StandardMaterial>,
-    pub watch_case_mat: Handle<StandardMaterial>,
-    pub watch_screen_mat: Handle<StandardMaterial>,
-}
-
-impl OperatorHandAssets {
-    pub fn new(
-        meshes: &mut Assets<Mesh>,
-        materials: &mut Assets<StandardMaterial>,
-        images: &mut Assets<Image>,
-    ) -> Self {
-        let skin_tex = images.add(build_skin_micrograin_texture());
-        let fabric_tex = images.add(build_tactical_fabric_texture());
-
-        let skin_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.87, 0.68, 0.55),
-            base_color_texture: Some(skin_tex),
-            perceptual_roughness: 0.58,
-            metallic: 0.0,
-            reflectance: 0.36,
-            ..default()
-        });
-        let nail_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.93, 0.77, 0.67),
-            perceptual_roughness: 0.34,
-            metallic: 0.0,
-            reflectance: 0.45,
-            ..default()
-        });
-        let glove_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.19, 0.21, 0.24),
-            base_color_texture: Some(fabric_tex.clone()),
-            perceptual_roughness: 0.78,
-            metallic: 0.04,
-            ..default()
-        });
-        let knuckle_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.11, 0.12, 0.14),
-            perceptual_roughness: 0.36,
-            metallic: 0.24,
-            ..default()
-        });
-        let strap_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.47, 0.42, 0.32),
-            base_color_texture: Some(fabric_tex.clone()),
-            perceptual_roughness: 0.75,
-            metallic: 0.02,
-            ..default()
-        });
-        let sleeve_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.20, 0.26, 0.33),
-            base_color_texture: Some(fabric_tex),
-            perceptual_roughness: 0.82,
-            metallic: 0.02,
-            ..default()
-        });
-        let cuff_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.13, 0.15, 0.18),
-            perceptual_roughness: 0.88,
-            metallic: 0.0,
-            ..default()
-        });
-        let watch_case_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.25, 0.27, 0.30),
-            perceptual_roughness: 0.30,
-            metallic: 0.78,
-            ..default()
-        });
-        let watch_screen_mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(0.16, 0.92, 0.78),
-            emissive: LinearRgba::new(0.35, 2.1, 1.7, 1.0),
-            perceptual_roughness: 0.16,
-            metallic: 0.10,
-            ..default()
-        });
-
-        Self {
-            unit_sphere: meshes.add(Sphere::new(1.0).mesh().uv(18, 12)),
-            unit_cylinder: meshes.add(Cylinder::new(1.0, 1.0).mesh().resolution(16)),
-            unit_box: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
-            watch_ring: meshes.add(Torus::new(0.0028, 0.0135)),
-            skin_mat,
-            nail_mat,
-            glove_mat,
-            knuckle_mat,
-            strap_mat,
-            sleeve_mat,
-            cuff_mat,
-            watch_case_mat,
-            watch_screen_mat,
-        }
-    }
-}
-
-fn build_skin_micrograin_texture() -> Image {
-    const SIZE: usize = 64;
-    let mut pixels = vec![0u8; SIZE * SIZE * 4];
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let h = (x as u32)
-                .wrapping_mul(374_761_393)
-                .wrapping_add((y as u32).wrapping_mul(668_265_263));
-            let h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
-            let grain = ((h >> 24) as f32 / 255.0 - 0.5) * 11.0;
-            let crease = ((y as f32 * 0.42 + (x as f32 * 0.18).sin() * 1.4).sin()) * 3.5;
-            let v = (244.0 + grain + crease).clamp(220.0, 255.0) as u8;
-            let warm_r = (v as f32 * 1.01).min(255.0) as u8;
-            let warm_g = (v as f32 * 0.985) as u8;
-            let warm_b = (v as f32 * 0.965) as u8;
-            let idx = (y * SIZE + x) * 4;
-            pixels[idx] = warm_r;
-            pixels[idx + 1] = warm_g;
-            pixels[idx + 2] = warm_b;
-            pixels[idx + 3] = 255;
-        }
-    }
-    let mut img = Image::new(
-        Extent3d {
-            width: SIZE as u32,
-            height: SIZE as u32,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        pixels,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    img.sampler = ImageSampler::linear();
-    img
-}
-
-fn build_tactical_fabric_texture() -> Image {
-    const SIZE: usize = 64;
-    let mut pixels = vec![0u8; SIZE * SIZE * 4];
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let ripstop = if x % 8 == 0 || y % 8 == 0 { -13i32 } else { 0 };
-            let weave = if (x + y) % 2 == 0 { 6i32 } else { -5i32 };
-            let base = (236 + ripstop + weave).clamp(195, 252) as u8;
-            let idx = (y * SIZE + x) * 4;
-            pixels[idx] = base;
-            pixels[idx + 1] = base;
-            pixels[idx + 2] = (base as u16 + 3).min(255) as u8;
-            pixels[idx + 3] = 255;
-        }
-    }
-    let mut img = Image::new(
-        Extent3d {
-            width: SIZE as u32,
-            height: SIZE as u32,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        pixels,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    img.sampler = ImageSampler::linear();
-    img
-}
-
 #[derive(Component)]
 pub struct WeaponPrismCrystal;
 
@@ -1014,370 +845,6 @@ pub fn sync_equipped_weapon_skin(
     );
 }
 
-fn spawn_capsule_segment(
-    parent: &mut ChildSpawnerCommands,
-    assets: &OperatorHandAssets,
-    material: &Handle<StandardMaterial>,
-    a: Vec3,
-    b: Vec3,
-    radius_a: f32,
-    radius_b: f32,
-) {
-    let delta = b - a;
-    let len = delta.length();
-    parent.spawn((
-        Mesh3d(assets.unit_sphere.clone()),
-        MeshMaterial3d(material.clone()),
-        Transform::from_translation(a).with_scale(Vec3::splat(radius_a)),
-    ));
-    parent.spawn((
-        Mesh3d(assets.unit_sphere.clone()),
-        MeshMaterial3d(material.clone()),
-        Transform::from_translation(b).with_scale(Vec3::splat(radius_b)),
-    ));
-    if len > 1e-4 {
-        let dir = delta / len;
-        let rot = Quat::from_rotation_arc(Vec3::Y, dir);
-        let mid_r = 0.5 * (radius_a + radius_b);
-        parent.spawn((
-            Mesh3d(assets.unit_cylinder.clone()),
-            MeshMaterial3d(material.clone()),
-            Transform::from_translation(0.5 * (a + b))
-                .with_rotation(rot)
-                .with_scale(Vec3::new(mid_r, len, mid_r)),
-        ));
-    }
-}
-
-/// Construit la main droite 3D de l'opérateur (mitaine tactique, phalanges peau, index sur détente, manchette et avant-bras).
-fn spawn_operator_right_hand(
-    parent: &mut ChildSpawnerCommands,
-    assets: &OperatorHandAssets,
-    grip: &ResolvedHandsGrip,
-) {
-    let hw = grip.grip_half_width;
-
-    parent
-        .spawn((
-            Transform::from_translation(grip.right_pos).with_rotation(grip.right_rot),
-            Visibility::default(),
-            OperatorRightHand {
-                rest_pos: grip.right_pos,
-                rest_rot: grip.right_rot,
-            },
-        ))
-        .with_children(|hand| {
-            // 1. Paume & métacarpe ganté épousant le flanc droit et le dos de la poignée pistolet
-            hand.spawn((
-                Mesh3d(assets.unit_sphere.clone()),
-                MeshMaterial3d(assets.glove_mat.clone()),
-                Transform::from_xyz(hw + 0.013, 0.003, 0.006)
-                    .with_rotation(Quat::from_rotation_z(-0.14))
-                    .with_scale(Vec3::new(0.015, 0.036, 0.030)),
-            ));
-            // Éminence thénar (base charnue du pouce sur le haut du dosseret)
-            hand.spawn((
-                Mesh3d(assets.unit_sphere.clone()),
-                MeshMaterial3d(assets.glove_mat.clone()),
-                Transform::from_xyz(0.006, 0.023, 0.022).with_scale(Vec3::new(0.020, 0.016, 0.018)),
-            ));
-            // Coque carbone moulée de protection des 4 articulations dorsales
-            for (i, ky) in [0.021f32, 0.007, -0.008, -0.022].into_iter().enumerate() {
-                let kz = -0.012 + (i as f32) * 0.0025;
-                hand.spawn((
-                    Mesh3d(assets.unit_sphere.clone()),
-                    MeshMaterial3d(assets.knuckle_mat.clone()),
-                    Transform::from_xyz(hw + 0.023, ky, kz)
-                        .with_scale(Vec3::new(0.0065, 0.0078, 0.0088)),
-                ));
-            }
-
-            // 2. Pouce droit : contourne le dosseret et verrouille la face gauche (visible caméra !)
-            let thumb_base = Vec3::new(0.008, 0.025, 0.024);
-            let thumb_mid = Vec3::new(-hw - 0.007, 0.022, 0.011);
-            let thumb_tip = Vec3::new(-hw - 0.009, 0.011, -0.014);
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.glove_mat,
-                thumb_base,
-                thumb_mid,
-                0.0105,
-                0.0092,
-            );
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.skin_mat,
-                thumb_mid,
-                thumb_tip,
-                0.0086,
-                0.0074,
-            );
-            hand.spawn((
-                Mesh3d(assets.unit_sphere.clone()),
-                MeshMaterial3d(assets.nail_mat.clone()),
-                Transform::from_translation(thumb_tip + Vec3::new(-0.003, 0.001, -0.002))
-                    .with_scale(Vec3::new(0.0025, 0.0045, 0.0055)),
-            ));
-
-            // 3. Index droit articulé posé sur la queue de détente (s'anime au tir)
-            let trig_pivot = Vec3::new(hw + 0.011, 0.021, -0.014);
-            hand.spawn((
-                Transform::from_translation(trig_pivot),
-                Visibility::default(),
-                OperatorTriggerFinger {
-                    rest_pos: trig_pivot,
-                    rest_rot: Quat::IDENTITY,
-                },
-            ))
-            .with_children(|idx_finger| {
-                let p1 = Vec3::new(-0.002, -0.001, -0.017);
-                let p2 = Vec3::new(-hw - 0.006, -0.003, -0.032);
-                spawn_capsule_segment(
-                    idx_finger,
-                    assets,
-                    &assets.glove_mat,
-                    Vec3::ZERO,
-                    p1,
-                    0.0085,
-                    0.0078,
-                );
-                spawn_capsule_segment(
-                    idx_finger,
-                    assets,
-                    &assets.skin_mat,
-                    p1,
-                    p2,
-                    0.0074,
-                    0.0062,
-                );
-            });
-
-            // 4. Majeur, annulaire et auriculaire enroulés sur l'avant et revenant sur le flanc gauche
-            for (ky, len_scale) in [(-0.001f32, 1.0f32), (-0.015, 0.96), (-0.029, 0.88)] {
-                let k0 = Vec3::new(hw + 0.011, ky, -0.014);
-                let k1 = Vec3::new(hw * 0.45, ky - 0.001, -0.025 * len_scale);
-                let k2 = Vec3::new(-hw - 0.007, ky + 0.001, -0.019 * len_scale);
-                let k3 = Vec3::new(-hw - 0.008, ky + 0.003, -0.002);
-                spawn_capsule_segment(hand, assets, &assets.glove_mat, k0, k1, 0.0082, 0.0076);
-                spawn_capsule_segment(hand, assets, &assets.skin_mat, k1, k2, 0.0073, 0.0068);
-                spawn_capsule_segment(hand, assets, &assets.skin_mat, k2, k3, 0.0066, 0.0058);
-            }
-
-            // 5. Poignet (peau + sangle velcro tactique) & avant-bras droit (manchette + manche d'opérateur)
-            let wrist_glove = Vec3::new(hw + 0.017, 0.004, 0.032);
-            let wrist_skin = Vec3::new(hw + 0.029, 0.001, 0.056);
-            let cuff_end = Vec3::new(hw + 0.044, -0.006, 0.084);
-            let elbow_end = Vec3::new(hw + 0.210, -0.095, 0.340);
-
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.strap_mat,
-                wrist_glove,
-                wrist_glove.lerp(wrist_skin, 0.62),
-                0.025,
-                0.0255,
-            );
-            hand.spawn((
-                Mesh3d(assets.unit_box.clone()),
-                MeshMaterial3d(assets.knuckle_mat.clone()),
-                Transform::from_translation(wrist_glove + Vec3::new(0.022, 0.010, 0.006))
-                    .with_rotation(Quat::from_rotation_z(-0.35))
-                    .with_scale(Vec3::new(0.006, 0.014, 0.012)),
-            ));
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.skin_mat,
-                wrist_glove.lerp(wrist_skin, 0.55),
-                wrist_skin,
-                0.0235,
-                0.0245,
-            );
-            spawn_capsule_segment(hand, assets, &assets.cuff_mat, wrist_skin, cuff_end, 0.027, 0.031);
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.sleeve_mat,
-                cuff_end,
-                elbow_end,
-                0.034,
-                0.048,
-            );
-        });
-}
-
-/// Construit la main gauche 3D de soutien de l'opérateur (mitaine tactique sous le garde-main, pouce sur rail gauche, montre chrono et manche).
-fn spawn_operator_left_hand(
-    parent: &mut ChildSpawnerCommands,
-    assets: &OperatorHandAssets,
-    grip: &ResolvedHandsGrip,
-) {
-    let hw = grip.forend_half_width;
-
-    parent
-        .spawn((
-            Transform::from_translation(grip.left_pos).with_rotation(grip.left_rot),
-            Visibility::default(),
-            OperatorLeftHand {
-                rest_pos: grip.left_pos,
-                rest_rot: grip.left_rot,
-            },
-        ))
-        .with_children(|hand| {
-            // 1. Paume & dos de mitaine tactique berçant le dessous-gauche du garde-main / fût
-            hand.spawn((
-                Mesh3d(assets.unit_sphere.clone()),
-                MeshMaterial3d(assets.glove_mat.clone()),
-                Transform::from_xyz(-hw - 0.008, -0.004, 0.006)
-                    .with_rotation(Quat::from_rotation_z(0.55))
-                    .with_scale(Vec3::new(0.017, 0.033, 0.034)),
-            ));
-            // Coussin palmaire sous le fût
-            hand.spawn((
-                Mesh3d(assets.unit_sphere.clone()),
-                MeshMaterial3d(assets.knuckle_mat.clone()),
-                Transform::from_xyz(-hw * 0.45, -0.015, 0.004)
-                    .with_scale(Vec3::new(hw * 0.65 + 0.012, 0.010, 0.028)),
-            ));
-            // Renforts carbone des 4 métacarpes dorsaux côté gauche
-            for (i, kz) in [-0.022f32, -0.008, 0.006, 0.020].into_iter().enumerate() {
-                let ky = -0.010 - (i as f32) * 0.0015;
-                hand.spawn((
-                    Mesh3d(assets.unit_sphere.clone()),
-                    MeshMaterial3d(assets.knuckle_mat.clone()),
-                    Transform::from_xyz(-hw - 0.020, ky, kz)
-                        .with_scale(Vec3::new(0.0068, 0.0076, 0.0082)),
-                ));
-            }
-
-            // 2. Pouce gauche tactique : allongé vers l'avant le long du rail gauche (bien sous la ligne de visée Red Dot !)
-            let thumb_base = Vec3::new(-hw - 0.013, 0.008, 0.020);
-            let thumb_mid = Vec3::new(-hw - 0.010, 0.024, -0.006);
-            let thumb_tip = Vec3::new(-hw - 0.008, 0.033, -0.034);
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.glove_mat,
-                thumb_base,
-                thumb_mid,
-                0.0108,
-                0.0094,
-            );
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.skin_mat,
-                thumb_mid,
-                thumb_tip,
-                0.0088,
-                0.0075,
-            );
-            hand.spawn((
-                Mesh3d(assets.unit_sphere.clone()),
-                MeshMaterial3d(assets.nail_mat.clone()),
-                Transform::from_translation(thumb_tip + Vec3::new(-0.003, 0.002, -0.002))
-                    .with_scale(Vec3::new(0.0026, 0.0046, 0.0056)),
-            ));
-
-            // 3. Quatre doigts gauches passant sous le garde-main et remontant agripper le flanc droit
-            for (kz, reach_y) in [
-                (-0.026f32, 0.024f32),
-                (-0.010, 0.026),
-                (0.006, 0.023),
-                (0.021, 0.018),
-            ] {
-                let f0 = Vec3::new(-hw - 0.010, -0.013, kz);
-                let f1 = Vec3::new(hw * 0.55, -0.016, kz);
-                let f2 = Vec3::new(hw + 0.009, 0.002, kz - 0.002);
-                let f3 = Vec3::new(hw + 0.007, reach_y, kz - 0.003);
-                spawn_capsule_segment(hand, assets, &assets.glove_mat, f0, f1, 0.0084, 0.0078);
-                spawn_capsule_segment(hand, assets, &assets.skin_mat, f1, f2, 0.0075, 0.0069);
-                spawn_capsule_segment(hand, assets, &assets.skin_mat, f2, f3, 0.0067, 0.0058);
-            }
-
-            // 4. Poignet gauche, montre tactique d'opérateur orientée vers la caméra & manche d'avant-bras
-            let wrist_glove = Vec3::new(-hw - 0.020, -0.010, 0.036);
-            let wrist_skin = Vec3::new(-hw - 0.038, -0.020, 0.064);
-            let cuff_end = Vec3::new(-hw - 0.060, -0.034, 0.096);
-            let elbow_end = Vec3::new(-hw - 0.235, -0.165, 0.320);
-
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.strap_mat,
-                wrist_glove,
-                wrist_glove.lerp(wrist_skin, 0.58),
-                0.0255,
-                0.026,
-            );
-            hand.spawn((
-                Mesh3d(assets.unit_box.clone()),
-                MeshMaterial3d(assets.knuckle_mat.clone()),
-                Transform::from_translation(wrist_glove + Vec3::new(-0.022, 0.008, 0.006))
-                    .with_rotation(Quat::from_rotation_z(0.35))
-                    .with_scale(Vec3::new(0.006, 0.014, 0.012)),
-            ));
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.skin_mat,
-                wrist_glove.lerp(wrist_skin, 0.52),
-                wrist_skin,
-                0.024,
-                0.025,
-            );
-
-            // Montre tactique sur le poignet gauche (bracelet + boîtier gunmetal + écran télémétrique lumineux)
-            let watch_pos = wrist_skin.lerp(cuff_end, 0.28);
-            let watch_dir = (cuff_end - wrist_glove).normalize_or_zero();
-            let watch_strap_rot = Quat::from_rotation_arc(Vec3::Y, watch_dir);
-            hand.spawn((
-                Mesh3d(assets.unit_cylinder.clone()),
-                MeshMaterial3d(assets.knuckle_mat.clone()),
-                Transform::from_translation(watch_pos)
-                    .with_rotation(watch_strap_rot)
-                    .with_scale(Vec3::new(0.0275, 0.015, 0.0275)),
-            ));
-            let dial_normal = Vec3::new(0.42, 0.86, -0.28).normalize();
-            let dial_rot = Quat::from_rotation_arc(Vec3::Y, dial_normal);
-            let dial_center = watch_pos + dial_normal * 0.025;
-            hand.spawn((
-                Mesh3d(assets.unit_cylinder.clone()),
-                MeshMaterial3d(assets.watch_case_mat.clone()),
-                Transform::from_translation(dial_center)
-                    .with_rotation(dial_rot)
-                    .with_scale(Vec3::new(0.0145, 0.0055, 0.0145)),
-            ));
-            hand.spawn((
-                Mesh3d(assets.watch_ring.clone()),
-                MeshMaterial3d(assets.watch_case_mat.clone()),
-                Transform::from_translation(dial_center + dial_normal * 0.0026)
-                    .with_rotation(dial_rot),
-            ));
-            hand.spawn((
-                Mesh3d(assets.unit_cylinder.clone()),
-                MeshMaterial3d(assets.watch_screen_mat.clone()),
-                Transform::from_translation(dial_center + dial_normal * 0.0029)
-                    .with_rotation(dial_rot)
-                    .with_scale(Vec3::new(0.0112, 0.0012, 0.0112)),
-            ));
-
-            spawn_capsule_segment(hand, assets, &assets.cuff_mat, wrist_skin, cuff_end, 0.0275, 0.0315);
-            spawn_capsule_segment(
-                hand,
-                assets,
-                &assets.sleeve_mat,
-                cuff_end,
-                elbow_end,
-                0.0345,
-                0.049,
-            );
-        });
-}
-
 fn spawn_weapon_viewmodel_hierarchy(
     commands: &mut Commands,
     cam_entity: Entity,
@@ -1396,6 +863,12 @@ fn spawn_weapon_viewmodel_hierarchy(
     let scene_handle: Handle<Scene> =
         asset_server.load(GltfAssetLabel::Scene(0).from_asset(skin.model_path.clone()));
 
+    let flash_mat = if skin.realistic_muzzle_flash {
+        hand_assets.tactical_flash_mat.clone()
+    } else {
+        ring_mat.clone()
+    };
+
     commands.entity(cam_entity).with_children(|parent| {
         parent
             .spawn((
@@ -1404,6 +877,19 @@ fn spawn_weapon_viewmodel_hierarchy(
                 WeaponViewmodel { rest_pos },
             ))
             .with_children(|weapon| {
+                // Éclairage rasant local dédié au viewmodel (révèle les normal maps, arêtes métalliques et pores 360°)
+                weapon.spawn((
+                    PointLight {
+                        color: Color::srgb(0.95, 0.97, 1.0),
+                        intensity: 1_850.0,
+                        range: 1.35,
+                        shadows_enabled: false,
+                        ..default()
+                    },
+                    Transform::from_xyz(-0.34, 0.32, 0.18),
+                    ViewmodelRimLight,
+                ));
+
                 // Pivot du corps 3D de l'arme (permet les rotations d'arme sans retourner les avant-bras)
                 weapon
                     .spawn((
@@ -1421,18 +907,41 @@ fn spawn_weapon_viewmodel_hierarchy(
                                 .with_scale(Vec3::splat(skin.model_scale)),
                         ));
 
+                        // Montures mécaniques usinées du Fusil Chromatique (berceau magnétique + manchon ventilé)
+                        if skin.rainbow_prism || skin.muzzle_ring {
+                            spawn_chroma_blaster_mechanical_mounts(
+                                body,
+                                meshes,
+                                hand_assets,
+                                skin.rainbow_prism,
+                                skin.muzzle_ring,
+                            );
+                        }
+
                         if skin.rainbow_prism {
                             body.spawn((
-                                Mesh3d(meshes.add(Sphere::new(0.055).mesh().ico(0).unwrap())),
-                                MeshMaterial3d(prism_mat),
-                                Transform::from_xyz(0.0, 0.14, -0.02),
+                                Mesh3d(meshes.add(Sphere::new(0.048).mesh().ico(1).unwrap())),
+                                MeshMaterial3d(prism_mat.clone()),
+                                Transform::from_xyz(0.0, 0.145, -0.02),
                                 WeaponPrismCrystal,
-                            ));
+                            ))
+                            .with_children(|crystal| {
+                                crystal.spawn((
+                                    Mesh3d(meshes.add(Sphere::new(0.026).mesh().ico(0).unwrap())),
+                                    MeshMaterial3d(ring_mat.clone()),
+                                ));
+                            });
                         }
 
                         if skin.muzzle_ring {
                             body.spawn((
-                                Mesh3d(meshes.add(Torus::new(0.024, 0.052))),
+                                Mesh3d(meshes.add(
+                                    Torus::new(0.018, 0.048)
+                                        .mesh()
+                                        .minor_resolution(16)
+                                        .major_resolution(32)
+                                        .build(),
+                                )),
                                 MeshMaterial3d(ring_mat),
                                 Transform::from_xyz(0.0, 0.03, -0.34).with_rotation(
                                     Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
@@ -1440,6 +949,19 @@ fn spawn_weapon_viewmodel_hierarchy(
                                 WeaponBarrelRing,
                             ));
                         }
+
+                        // Flamme de bouche 3D volumétrique multi-pales + flash lumineux dynamique
+                        body.spawn((
+                            Mesh3d(hand_assets.muzzle_flash_mesh.clone()),
+                            MeshMaterial3d(flash_mat),
+                            Transform::from_translation(muzzle_pos).with_scale(Vec3::splat(0.001)),
+                            Visibility::Hidden,
+                            MuzzleFlashMesh {
+                                timer: 0.0,
+                                duration: 0.048,
+                                base_scale: if skin.realistic_muzzle_flash { 1.0 } else { 0.78 },
+                            },
+                        ));
 
                         body.spawn((
                             PointLight {
@@ -1458,10 +980,11 @@ fn spawn_weapon_viewmodel_hierarchy(
                         ));
                     });
 
-                // Mains 3D visibles de l'opérateur tenant son arme (poignée pistolet + garde-main avant)
+                // Mains anatomiques PBR + bras complets articulés épaule-coude-poignet (IK 2 os)
                 if hands_grip.enabled {
-                    spawn_operator_right_hand(weapon, hand_assets, &hands_grip);
-                    spawn_operator_left_hand(weapon, hand_assets, &hands_grip);
+                    spawn_operator_right_hand(weapon, meshes, hand_assets, &hands_grip);
+                    spawn_operator_left_hand(weapon, meshes, hand_assets, &hands_grip);
+                    spawn_operator_articulated_arms(weapon, hand_assets);
                 }
             });
     });
@@ -1484,16 +1007,52 @@ fn is_descendant_of_viewmodel(
     false
 }
 
+fn is_descendant_of_scene_in_viewmodel(
+    mut current: Entity,
+    parents: &Query<&ChildOf>,
+    scenes: &Query<(), With<SceneRoot>>,
+    viewmodels: &Query<(), With<WeaponViewmodel>>,
+) -> bool {
+    let mut saw_scene = false;
+    for _ in 0..14 {
+        if scenes.contains(current) {
+            saw_scene = true;
+        }
+        if viewmodels.contains(current) {
+            return saw_scene;
+        }
+        let Ok(child_of) = parents.get(current) else {
+            return false;
+        };
+        current = child_of.parent();
+    }
+    false
+}
+
 /// Détecte automatiquement les sous-pièces articulées du modèle glTF de l'arme active
-/// (`magazine`, `bolt_carrier`, `charging_handle`, `red_dot_reticle`) pour les animer en temps réel.
+/// (`magazine`, `bolt_carrier`, `charging_handle`, `red_dot_reticle`, `Group`) et enrichit
+/// le rendu PBR (normal map & ORM alliage anodisé) des armes glTF dépourvues de relief surfacique.
 pub fn attach_weapon_articulated_parts(
     mut commands: Commands,
     blaster: Option<Res<BlasterState>>,
-    parents: Query<&ChildOf>,
-    children_q: Query<&Children>,
-    viewmodels: Query<(), With<WeaponViewmodel>>,
-    mesh_3d_q: Query<(), With<Mesh3d>>,
+    hand_assets: Option<Res<OperatorHandAssets>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    (parents, children_q, viewmodels, scenes, mesh_3d_q): (
+        Query<&ChildOf>,
+        Query<&Children>,
+        Query<(), With<WeaponViewmodel>>,
+        Query<(), With<SceneRoot>>,
+        Query<(), With<Mesh3d>>,
+    ),
     candidates: Query<(Entity, &Name, &Transform), Without<WeaponPartInspected>>,
+    unupgraded_mats: Query<
+        (Entity, &MeshMaterial3d<StandardMaterial>),
+        (
+            With<Mesh3d>,
+            Without<WeaponPbrUpgraded>,
+            Without<WeaponPartRedDotReticle>,
+        ),
+    >,
 ) {
     let Some(blaster) = blaster else {
         return;
@@ -1522,26 +1081,62 @@ pub fn attach_weapon_articulated_parts(
                     rest_pos: tf.translation,
                 });
             }
+            "Group" => {
+                commands.entity(entity).insert(WeaponPartReciprocatingGroup {
+                    rest_pos: tf.translation,
+                });
+            }
             "red_dot_reticle" => {
                 commands.entity(entity).insert(WeaponPartRedDotReticle {
                     rest_scale: tf.scale,
                 });
                 if mesh_3d_q.contains(entity) {
-                    commands
-                        .entity(entity)
-                        .insert(MeshMaterial3d(blaster.red_dot_material.clone()));
+                    commands.entity(entity).insert((
+                        MeshMaterial3d(blaster.red_dot_material.clone()),
+                        WeaponPbrUpgraded,
+                    ));
                 }
                 if let Ok(kids) = children_q.get(entity) {
                     for child in kids.iter() {
                         if mesh_3d_q.contains(child) {
-                            commands
-                                .entity(child)
-                                .insert(MeshMaterial3d(blaster.red_dot_material.clone()));
+                            commands.entity(child).insert((
+                                MeshMaterial3d(blaster.red_dot_material.clone()),
+                                WeaponPbrUpgraded,
+                            ));
                         }
                     }
                 }
             }
             _ => {}
+        }
+    }
+
+    if let Some(ref hands) = hand_assets {
+        for (entity, mat_h) in &unupgraded_mats {
+            if !is_descendant_of_scene_in_viewmodel(entity, &parents, &scenes, &viewmodels) {
+                continue;
+            }
+            commands.entity(entity).insert(WeaponPbrUpgraded);
+
+            let Some(existing) = materials.get(&mat_h.0).cloned() else {
+                continue;
+            };
+            // Enrichit uniquement les matériaux opaques texturés sans normal map (ex: Fusil Chromatique `colormap`)
+            if existing.base_color_texture.is_some()
+                && existing.normal_map_texture.is_none()
+                && matches!(existing.alpha_mode, AlphaMode::Opaque)
+                && !existing.unlit
+            {
+                let mut upgraded = existing;
+                upgraded.normal_map_texture = Some(hands.blaster_detail_normal.clone());
+                upgraded.metallic_roughness_texture = Some(hands.blaster_detail_orm.clone());
+                upgraded.occlusion_texture = Some(hands.blaster_detail_orm.clone());
+                upgraded.metallic = 0.56;
+                upgraded.perceptual_roughness = 0.88;
+                upgraded.reflectance = 0.58;
+                let new_handle = materials.add(upgraded);
+                commands.entity(entity).insert(MeshMaterial3d(new_handle));
+            }
         }
     }
 }
@@ -1586,8 +1181,9 @@ pub fn handle_weapon_fire_and_reload(
     mut wheel_events: EventReader<MouseWheel>,
     catalog: Res<WeaponCatalog>,
     mut blaster: Option<ResMut<BlasterState>>,
-    (proj_assets, effect_assets, sound): (
+    (proj_assets, hand_assets, effect_assets, sound): (
         Option<Res<ProjectileAssets>>,
+        Option<Res<OperatorHandAssets>>,
         Res<EffectAssets>,
         Res<SoundEngine>,
     ),
@@ -1595,7 +1191,10 @@ pub fn handle_weapon_fire_and_reload(
     mut toast: ResMut<ToastMessage>,
     player_q: Query<&Player>,
     camera_q: Query<&GlobalTransform, With<PlayerCamera>>,
-    mut muzzle_q: Query<(&mut PointLight, &mut MuzzleFlashLight)>,
+    (mut muzzle_q, mut flash_mesh_q): (
+        Query<(&mut PointLight, &mut MuzzleFlashLight)>,
+        Query<(&mut Transform, &mut Visibility, &mut MuzzleFlashMesh)>,
+    ),
 ) {
     let Some(ref mut blaster) = blaster else {
         return;
@@ -1672,13 +1271,28 @@ pub fn handle_weapon_fire_and_reload(
 
     blaster.step_accuracy_recovery(&def, dt, movement_mult);
 
-    // Extinction du flash canon
+    // Extinction du flash canon (lumière + étoile volumétrique 3D)
     for (mut light, mut flash) in &mut muzzle_q {
         if flash.timer > 0.0 {
             flash.timer = (flash.timer - dt).max(0.0);
             light.intensity = (flash.timer / 0.065) * 62_000.0;
         } else {
             light.intensity = 0.0;
+        }
+    }
+    for (mut flash_tf, mut flash_vis, mut flash_mesh) in &mut flash_mesh_q {
+        if flash_mesh.timer > 0.0 {
+            flash_mesh.timer = (flash_mesh.timer - dt).max(0.0);
+            let frac = (flash_mesh.timer / flash_mesh.duration.max(0.005)).clamp(0.0, 1.0);
+            let s = flash_mesh.base_scale * (0.45 + 0.75 * frac);
+            flash_tf.scale = Vec3::new(s, s, s * (0.7 + 0.5 * frac));
+            *flash_vis = if flash_mesh.timer > 0.0 {
+                Visibility::Visible
+            } else {
+                Visibility::Hidden
+            };
+        } else {
+            *flash_vis = Visibility::Hidden;
         }
     }
 
@@ -1842,6 +1456,43 @@ pub fn handle_weapon_fire_and_reload(
         light.color = flash_color;
         light.intensity = 62_000.0;
         flash.timer = 0.065;
+    }
+    let flash_roll = rng.gen_range(0.0..std::f32::consts::TAU);
+    for (mut flash_tf, mut flash_vis, mut flash_mesh) in &mut flash_mesh_q {
+        flash_mesh.timer = flash_mesh.duration;
+        flash_tf.rotation = Quat::from_rotation_z(flash_roll);
+        flash_tf.scale = Vec3::splat(flash_mesh.base_scale);
+        *flash_vis = Visibility::Visible;
+    }
+
+    // Éjection réaliste d'une douille 5.56x45mm en laiton par la fenêtre droite du fusil tactique
+    if def.skin.realistic_muzzle_flash
+        && let Some(ref hands) = hand_assets
+    {
+        let vm_now = Vec3::from_array(def.skin.viewmodel_offset)
+            .lerp(Vec3::from_array(def.ads.viewmodel_offset), blaster.ads_blend);
+        let eject_world = cam_gtf.translation()
+            + right * (vm_now.x + 0.028)
+            + up * (vm_now.y + 0.016)
+            + forward * (-vm_now.z - 0.022);
+        let eject_vel = right * rng.gen_range(2.2..3.1)
+            + up * rng.gen_range(1.4..2.2)
+            - forward * rng.gen_range(0.4..1.1);
+        commands.spawn((
+            Mesh3d(hands.brass_casing_mesh.clone()),
+            MeshMaterial3d(hands.brass_casing_mat.clone()),
+            Transform::from_translation(eject_world).with_rotation(cam_gtf.rotation()),
+            EjectedBrassCasing {
+                velocity: eject_vel,
+                angular_velocity: Vec3::new(
+                    rng.gen_range(16.0..32.0),
+                    rng.gen_range(-24.0..24.0),
+                    rng.gen_range(-28.0..-14.0),
+                ),
+                age: 0.0,
+                lifetime: 0.85,
+            },
+        ));
     }
 
     match def.animation.sound_style {
@@ -2095,12 +1746,18 @@ pub fn animate_weapon_viewmodel(
                 Option<&OperatorRightHand>,
                 Option<&OperatorLeftHand>,
                 Option<&OperatorTriggerFinger>,
+                Option<&OperatorForearm>,
+                Option<&OperatorUpperArm>,
+                Option<&WeaponPartReciprocatingGroup>,
             ),
             Or<(
                 With<WeaponBodyPivot>,
                 With<OperatorRightHand>,
                 With<OperatorLeftHand>,
                 With<OperatorTriggerFinger>,
+                With<OperatorForearm>,
+                With<OperatorUpperArm>,
+                With<WeaponPartReciprocatingGroup>,
             )>,
         >,
     )>,
@@ -2248,6 +1905,9 @@ pub fn animate_weapon_viewmodel(
     let ads_bob_scale = 1.0 - ads_smooth * 0.90;
     let ads_recoil_scale = 1.0 - ads_smooth * (1.0 - def.ads.recoil_multiplier.clamp(0.15, 1.0));
 
+    let mut live_vm_pos = Vec3::from_array(def.skin.viewmodel_offset);
+    let mut live_vm_rot = Quat::IDENTITY;
+
     for (mut tf, mut vis, vm) in &mut tf_set.p0() {
         *vis = if show_weapon {
             Visibility::Visible
@@ -2303,6 +1963,8 @@ pub fn animate_weapon_viewmodel(
         tf.translation = target_pos;
         let target_rot = recoil_rot * reload_rot * sprint_rot * look_sway_rot;
         tf.rotation = tf.rotation.slerp(target_rot, (22.0 * dt).min(1.0));
+        live_vm_pos = tf.translation;
+        live_vm_rot = tf.rotation;
     }
 
     // 3. Animation des pièces articulées du HK416F (chargeur STANAG, culasse mobile, levier, réticule Red Dot)
@@ -2346,61 +2008,115 @@ pub fn animate_weapon_viewmodel(
         ring_tf.scale = Vec3::splat(pulse);
     }
 
-    // 5. Animation du pivot d'arme et des mains de l'opérateur (détente, rechargement tactique 4 temps, lancer spin)
+    // 5. Animation du pivot d'arme, des mains de l'opérateur et de la cinématique inverse (IK 2 os) des deux bras
     let trigger_squeeze = (recoil * 1.45).clamp(0.0, 1.0);
     let reload_p = blaster.reload_progress();
+    let hands_grip = def.skin.hands.resolve(&def.skin, anim.reload_style);
 
-    for (mut part_tf, body_pivot, right_hand, left_hand, trigger_finger) in &mut tf_set.p7() {
+    // Pose courante exacte de la main droite et de la main gauche dans l'espace du WeaponViewmodel
+    let grip_recoil_flex = recoil * 0.035;
+    let (rh_pos, rh_rot) = if blaster.is_reloading && anim.reload_style == ReloadAnimationStyle::Spin
+    {
+        let flick = (reload_p * std::f32::consts::TAU).sin() * 0.22 * spin_hand_open;
+        (
+            hands_grip.right_pos + Vec3::new(0.008, -0.022, 0.012) * spin_hand_open,
+            hands_grip.right_rot * Quat::from_rotation_x(flick),
+        )
+    } else {
+        (
+            hands_grip.right_pos + Vec3::new(0.0, -0.0012, 0.0022) * recoil,
+            hands_grip.right_rot * Quat::from_rotation_x(grip_recoil_flex),
+        )
+    };
+
+    let (lh_pos, lh_rot) = if blaster.is_reloading {
+        match anim.reload_style {
+            ReloadAnimationStyle::Tactical => compute_tactical_reload_left_hand_pose(
+                reload_p,
+                hands_grip.left_pos,
+                hands_grip.left_rot,
+                mag_offset,
+                mag_rot,
+                reload_ch_pull,
+            ),
+            ReloadAnimationStyle::Spin => (
+                hands_grip.left_pos + Vec3::new(-0.026, -0.046, 0.022) * spin_hand_open,
+                hands_grip.left_rot * Quat::from_rotation_z(-0.24 * spin_hand_open),
+            ),
+        }
+    } else {
+        (
+            hands_grip.left_pos + Vec3::new(0.0, -0.0010, 0.0018) * recoil,
+            hands_grip.left_rot * Quat::from_rotation_x(grip_recoil_flex * 0.7),
+        )
+    };
+
+    // Résolution IK 2 segments (Épaule caméra -> Coude anatomique -> Poignet) dans le repère du viewmodel
+    let vm_rot_inv = live_vm_rot.inverse();
+    let shoulder_r_cam = Vec3::new(0.22, -0.25, 0.08);
+    let shoulder_l_cam = Vec3::new(-0.21, -0.26, 0.08);
+    let shoulder_r = vm_rot_inv * (shoulder_r_cam - live_vm_pos);
+    let shoulder_l = vm_rot_inv * (shoulder_l_cam - live_vm_pos);
+
+    let wrist_r = rh_pos + rh_rot * right_wrist_local_anchor(hands_grip.grip_half_width);
+    let wrist_l = lh_pos + lh_rot * left_wrist_local_anchor(hands_grip.forend_half_width);
+
+    let pole_r = (vm_rot_inv * Vec3::new(0.46, -0.86, 0.18)).normalize_or_zero();
+    let pole_l = (vm_rot_inv * Vec3::new(-0.48, -0.85, 0.16)).normalize_or_zero();
+
+    let elbow_r = solve_two_bone_arm_ik(shoulder_r, wrist_r, 0.295, 0.280, pole_r);
+    let elbow_l = solve_two_bone_arm_ik(shoulder_l, wrist_l, 0.305, 0.290, pole_l);
+
+    let forearm_r_tf =
+        orient_unit_limb_segment(wrist_r, elbow_r, (rh_rot * Vec3::Y + Vec3::Y) * 0.5, 0.012);
+    let forearm_l_tf =
+        orient_unit_limb_segment(wrist_l, elbow_l, (lh_rot * Vec3::Y + Vec3::Y) * 0.5, 0.012);
+    let upper_r_tf = orient_unit_limb_segment(elbow_r, shoulder_r, Vec3::Y, 0.010);
+    let upper_l_tf = orient_unit_limb_segment(elbow_l, shoulder_l, Vec3::Y, 0.010);
+
+    let blaster_recip_shift = (recoil * 1.25).clamp(0.0, 1.0) * 0.11;
+
+    for (
+        mut part_tf,
+        body_pivot,
+        right_hand,
+        left_hand,
+        trigger_finger,
+        forearm,
+        upper_arm,
+        recip_group,
+    ) in &mut tf_set.p7()
+    {
         if body_pivot.is_some() {
             part_tf.translation = body_spin_pos;
             part_tf.rotation = body_spin_rot;
         } else if let Some(rh) = right_hand {
-            if blaster.is_reloading && anim.reload_style == ReloadAnimationStyle::Spin {
-                // Coup de poignet droit pour lancer puis amortir la réception du Fusil Chromatique
-                let flick = (reload_p * std::f32::consts::TAU).sin() * 0.22 * spin_hand_open;
-                part_tf.translation = rh.rest_pos + Vec3::new(0.008, -0.022, 0.012) * spin_hand_open;
-                part_tf.rotation = rh.rest_rot * Quat::from_rotation_x(flick);
-            } else {
-                part_tf.translation = rh.rest_pos;
-                part_tf.rotation = rh.rest_rot;
-            }
+            let delta_pos = rh_pos - hands_grip.right_pos;
+            let delta_rot = hands_grip.right_rot.inverse() * rh_rot;
+            part_tf.translation = rh.rest_pos + delta_pos;
+            part_tf.rotation = rh.rest_rot * delta_rot;
         } else if let Some(lh) = left_hand {
-            if blaster.is_reloading {
-                match anim.reload_style {
-                    ReloadAnimationStyle::Tactical => {
-                        let (lh_pos, lh_rot) = compute_tactical_reload_left_hand_pose(
-                            reload_p,
-                            lh.rest_pos,
-                            lh.rest_rot,
-                            mag_offset,
-                            mag_rot,
-                            reload_ch_pull,
-                        );
-                        part_tf.translation = lh_pos;
-                        part_tf.rotation = lh_rot;
-                    }
-                    ReloadAnimationStyle::Spin => {
-                        // La main gauche s'écarte légèrement sous le fût pendant la pirouette puis réceptionne l'arme
-                        part_tf.translation =
-                            lh.rest_pos + Vec3::new(-0.026, -0.046, 0.022) * spin_hand_open;
-                        part_tf.rotation =
-                            lh.rest_rot * Quat::from_rotation_z(-0.24 * spin_hand_open);
-                    }
-                }
-            } else {
-                part_tf.translation = lh.rest_pos;
-                part_tf.rotation = lh.rest_rot;
-            }
+            let delta_pos = lh_pos - hands_grip.left_pos;
+            let delta_rot = hands_grip.left_rot.inverse() * lh_rot;
+            part_tf.translation = lh.rest_pos + delta_pos;
+            part_tf.rotation = lh.rest_rot * delta_rot;
         } else if let Some(tf_finger) = trigger_finger {
             part_tf.translation =
-                tf_finger.rest_pos + Vec3::new(-0.0018, 0.0, 0.0045) * trigger_squeeze;
+                tf_finger.rest_pos + Vec3::new(-0.0020, -0.0005, 0.0052) * trigger_squeeze;
             part_tf.rotation = tf_finger.rest_rot
                 * Quat::from_euler(
                     EulerRot::YXZ,
-                    (13.0 * trigger_squeeze).to_radians(),
-                    (-8.0 * trigger_squeeze).to_radians(),
+                    (15.0 * trigger_squeeze).to_radians(),
+                    (-10.0 * trigger_squeeze).to_radians(),
                     0.0,
                 );
+        } else if let Some(fa) = forearm {
+            *part_tf = if fa.is_right { forearm_r_tf } else { forearm_l_tf };
+        } else if let Some(ua) = upper_arm {
+            *part_tf = if ua.is_right { upper_r_tf } else { upper_l_tf };
+        } else if let Some(rg) = recip_group {
+            // Dans whimsical_blaster.glb (tourné à 180° en Y), -Z local recule vers le tireur
+            part_tf.translation = rg.rest_pos + Vec3::new(0.0, 0.0, -blaster_recip_shift);
         }
     }
 }
@@ -2409,9 +2125,23 @@ pub fn update_projectiles(
     mut commands: Commands,
     time: Res<Time>,
     arena: Res<ArenaMap>,
-    mut projectiles: Query<(Entity, &mut Transform, &mut ChromaProjectile)>,
+    mut projectiles: Query<(Entity, &mut Transform, &mut ChromaProjectile), Without<EjectedBrassCasing>>,
+    mut casings: Query<(Entity, &mut Transform, &mut EjectedBrassCasing)>,
 ) {
     let dt = time.delta_secs().min(0.05);
+
+    for (entity, mut tf, mut casing) in &mut casings {
+        casing.age += dt;
+        if casing.age >= casing.lifetime {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        casing.velocity.y -= 9.81 * dt;
+        tf.translation += casing.velocity * dt;
+        tf.rotate_local_x(casing.angular_velocity.x * dt);
+        tf.rotate_local_y(casing.angular_velocity.y * dt);
+        tf.rotate_local_z(casing.angular_velocity.z * dt);
+    }
 
     for (entity, mut tf, mut proj) in &mut projectiles {
         proj.age += dt;
@@ -2979,6 +2709,40 @@ mod tests {
             app.world_mut().query::<&OperatorTriggerFinger>().iter(app.world()).count(),
             1,
             "OperatorTriggerFinger doit être attaché sur la détente"
+        );
+        assert_eq!(
+            app.world_mut().query::<&OperatorForearm>().iter(app.world()).count(),
+            2,
+            "Les 2 avant-bras articulés IK doivent être présents"
+        );
+        assert_eq!(
+            app.world_mut().query::<&OperatorUpperArm>().iter(app.world()).count(),
+            2,
+            "Les 2 bras supérieurs articulés IK doivent être présents"
+        );
+        assert_eq!(
+            app.world_mut().query::<&ViewmodelRimLight>().iter(app.world()).count(),
+            1,
+            "ViewmodelRimLight doit éclairer le relief PBR de l'arme et des bras"
+        );
+        assert_eq!(
+            app.world_mut().query::<&MuzzleFlashMesh>().iter(app.world()).count(),
+            1,
+            "MuzzleFlashMesh 3D doit être présent à la bouche du canon"
+        );
+
+        // Simule un tir au clic gauche : vérifie l'éjection d'une douille 5.56mm en laiton et la flamme 3D
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .press(MouseButton::Left);
+        app.update();
+        assert_eq!(
+            app.world_mut()
+                .query::<&EjectedBrassCasing>()
+                .iter(app.world())
+                .count(),
+            1,
+            "Un tir au HK416F doit éjecter une douille 5.56mm en laiton"
         );
     }
 

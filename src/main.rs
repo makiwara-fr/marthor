@@ -6,6 +6,7 @@ mod hud;
 mod loot;
 mod map;
 mod player;
+mod viewmodel_rig;
 mod weapon;
 
 use std::path::Path;

@@ -1592,9 +1592,9 @@ mod tests {
             toml::from_str(&raw).expect("maps/03_pic_du_givre.toml doit être un TOML valide");
         assert_eq!(map.id, "pic_du_givre");
         assert_eq!(map.name, "Pic du Givre");
-        assert!((map.environment.half_size - 48.0).abs() < 0.01);
-        assert_eq!(map.enemy_count, 14);
-        assert!(map.enemy_spawn_points.len() >= 14);
+        assert!((map.environment.half_size - 72.0).abs() < 0.01);
+        assert_eq!(map.enemy_count, 19);
+        assert!(map.enemy_spawn_points.len() >= 24);
         assert!(map.environment.snowfall_count > 0);
         assert!(!map.environment.materials.is_empty());
         assert!(!map.environment.obstacles.is_empty());

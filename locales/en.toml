@@ -71,6 +71,16 @@ victory_by_score = "Time's up — Your team has more kills than the enemies!"
 defeat_by_score = "Time's up — Your team does not have more kills than the enemies."
 summary = "{reason}\nMap: {map}  |  Team kills: {team} — Enemy kills: {enemy}  |  Orcs left: {left} / {total}  |  Duration: {duration}"
 
+[loading]
+title = "LOADING GRAPHICAL ASSETS"
+map_subtitle = "Preparing “{map}”…"
+stage_geometry = "Building 3D environment…"
+stage_assets = "Loading 3D models & textures ({loaded} / {total})…"
+stage_mipmaps = "Optimizing textures & mipmaps ({loaded} / {total})…"
+stage_scenes = "Initializing characters & animations…"
+stage_warmup = "Warming up GPU rendering…"
+percent = "{percent} %"
+
 [toast]
 sound_off = "Sound off (press M to turn it back on)"
 sound_on = "Sound on!"

@@ -4,6 +4,7 @@ use bevy::window::PrimaryWindow;
 use crate::audio::SoundEngine;
 use crate::config::{InputMode, ResolvedControls, VideoAudioConfig};
 use crate::effects::CHROMA_PALETTE;
+use crate::loader::LoadingTracker;
 use crate::map::MapCatalog;
 use crate::player::{
     GameState, MatchOutcome, MatchSession, PLAYER_MAX_HP, Player, ReturnToMapSelectEvent,
@@ -13,6 +14,26 @@ use crate::weapon::{BlasterState, HitZone, WeaponCatalog};
 
 #[derive(Component)]
 pub struct InGameHudElement;
+
+#[derive(Component)]
+pub struct LoadingOverlay;
+
+#[derive(Component)]
+pub struct LoadingMapText;
+
+#[derive(Component)]
+pub struct LoadingStageText;
+
+#[derive(Component)]
+pub struct LoadingPercentText;
+
+#[derive(Component)]
+pub struct LoadingProgressFill;
+
+#[derive(Component)]
+pub struct LoadingPulseDot {
+    pub index: usize,
+}
 
 #[derive(Component)]
 pub struct ScoreText;
@@ -659,6 +680,7 @@ pub fn setup_hud(
                 ..default()
             },
             BackgroundColor(Color::srgba(0.08, 0.12, 0.24, 0.56)),
+            Visibility::Hidden,
             ZIndex(12),
             MapSelectOverlay,
         ))
@@ -841,6 +863,137 @@ pub fn setup_hud(
                 });
             });
         });
+
+    // 7. ÉCRAN DE CHARGEMENT DES ÉLÉMENTS GRAPHIQUES (`GameState::Loading`)
+    let initial_map_name = catalog
+        .maps
+        .get(catalog.selected_index)
+        .map(|m| m.display_name())
+        .unwrap_or_default();
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.05, 0.08, 0.16, 0.98)),
+            ZIndex(30),
+            LoadingOverlay,
+        ))
+        .with_children(|root| {
+            root.spawn((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    padding: UiRect::all(Val::Px(36.0)),
+                    border: UiRect::all(Val::Px(3.5)),
+                    row_gap: Val::Px(16.0),
+                    width: Val::Px(620.0),
+                    max_width: Val::Percent(90.0),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.10, 0.14, 0.26, 0.96)),
+                BorderColor(Color::srgb(0.30, 0.90, 0.96)),
+                BorderRadius::all(Val::Px(24.0)),
+            ))
+            .with_children(|card| {
+                // Pastilles chromatiques animées
+                card.spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    column_gap: Val::Px(12.0),
+                    height: Val::Px(22.0),
+                    ..default()
+                })
+                .with_children(|dots| {
+                    for i in 0..5 {
+                        let base_col = CHROMA_PALETTE[i % CHROMA_PALETTE.len()];
+                        dots.spawn((
+                            Node {
+                                width: Val::Px(14.0),
+                                height: Val::Px(14.0),
+                                ..default()
+                            },
+                            BackgroundColor(base_col),
+                            BorderRadius::all(Val::Px(99.0)),
+                            LoadingPulseDot { index: i },
+                        ));
+                    }
+                });
+
+                card.spawn((
+                    Text::new(crate::i18n::t("loading.title")),
+                    ui_fonts.bold_font(26.0),
+                    TextColor(Color::srgb(1.0, 0.86, 0.28)),
+                ));
+
+                card.spawn((
+                    Text::new(crate::i18n::tf(
+                        "loading.map_subtitle",
+                        &[("map", &initial_map_name)],
+                    )),
+                    ui_fonts.font(18.0),
+                    TextColor(Color::srgb(0.76, 0.95, 1.0)),
+                    LoadingMapText,
+                ));
+
+                // Barre de progression
+                card.spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        height: Val::Px(16.0),
+                        padding: UiRect::all(Val::Px(2.5)),
+                        border: UiRect::all(Val::Px(2.0)),
+                        margin: UiRect::top(Val::Px(4.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.05, 0.08, 0.16, 0.95)),
+                    BorderColor(Color::srgba(0.32, 0.86, 0.96, 0.72)),
+                    BorderRadius::all(Val::Px(99.0)),
+                ))
+                .with_children(|track| {
+                    track.spawn((
+                        Node {
+                            width: Val::Percent(4.0),
+                            height: Val::Percent(100.0),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgb(0.30, 0.92, 0.98)),
+                        BorderRadius::all(Val::Px(99.0)),
+                        LoadingProgressFill,
+                    ));
+                });
+
+                // Ligne d'état détaillé + pourcentage
+                card.spawn(Node {
+                    width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Row,
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        Text::new(crate::i18n::t("loading.stage_geometry")),
+                        ui_fonts.font(15.0),
+                        TextColor(Color::srgb(0.84, 0.90, 0.98)),
+                        LoadingStageText,
+                    ));
+                    row.spawn((
+                        Text::new("4 %"),
+                        ui_fonts.bold_font(16.0),
+                        TextColor(Color::srgb(1.0, 0.86, 0.28)),
+                        LoadingPercentText,
+                    ));
+                });
+            });
+        });
 }
 
 fn spawn_map_card_children(
@@ -972,9 +1125,6 @@ pub fn handle_hud_buttons(
         if let Some(idx) = clicked_map {
             catalog.selected_index = idx;
             start_events.write(StartMapMatchEvent { map_index: idx });
-            if let Ok(mut w) = windows.single_mut() {
-                grab_cursor(&mut w);
-            }
         }
 
         if let Ok((interaction, mut bg)) = launch_btn.single_mut() {
@@ -983,9 +1133,6 @@ pub fn handle_hud_buttons(
                     start_events.write(StartMapMatchEvent {
                         map_index: catalog.selected_index,
                     });
-                    if let Ok(mut w) = windows.single_mut() {
-                        grab_cursor(&mut w);
-                    }
                 }
                 Interaction::Hovered => {
                     *bg = BackgroundColor(Color::srgb(1.0, 0.50, 0.74));
@@ -1003,13 +1150,13 @@ pub fn handle_hud_buttons(
                 Interaction::Pressed => {
                     if current_state == GameState::Paused {
                         next_state.set(GameState::Playing);
+                        if let Ok(mut w) = windows.single_mut() {
+                            grab_cursor(&mut w);
+                        }
                     } else {
                         start_events.write(StartMapMatchEvent {
                             map_index: session.map_index,
                         });
-                    }
-                    if let Ok(mut w) = windows.single_mut() {
-                        grab_cursor(&mut w);
                     }
                 }
                 Interaction::Hovered => {
@@ -1590,8 +1737,8 @@ pub fn update_hud_vitals(
         border.0 = accent;
     }
 
-    // Emplacements d'armes
-    let show_slots = n_weapons > 1;
+    // Emplacements d'armes (uniquement les armes possédées par le joueur)
+    let show_slots = blaster.unlocked_weapons.len() > 1;
     if let Ok(mut node) = nodes.p7().single_mut() {
         let display = if show_slots {
             Display::Flex
@@ -1603,7 +1750,7 @@ pub fn update_hud_vitals(
         }
     }
     for (chip, mut node, mut bg, mut border) in nodes.p6().iter_mut() {
-        let display = if chip.index < n_weapons {
+        let display = if chip.index < n_weapons && blaster.owns_weapon(chip.index) {
             Display::Flex
         } else {
             Display::None
@@ -1684,7 +1831,7 @@ pub fn update_hud_overlays(
         };
     }
     for mut vis in &mut vis_set.p2() {
-        *vis = if current_state == GameState::MapSelect {
+        *vis = if matches!(current_state, GameState::MapSelect | GameState::Loading) {
             Visibility::Hidden
         } else {
             Visibility::Visible
@@ -1754,6 +1901,89 @@ pub fn update_hud_overlays(
         if let Ok(mut footer) = text_set.p4().single_mut() {
             **footer = format_short_controls(&controls, &video_cfg);
         }
+    }
+}
+
+/// Met à jour l'écran de chargement (`GameState::Loading`) : barre de progression lissée,
+/// pourcentage, étape courante et animation des pastilles chromatiques.
+pub fn update_loading_overlay(
+    time: Res<Time>,
+    state: Res<State<GameState>>,
+    loading: Option<Res<LoadingTracker>>,
+    mut overlay_q: Query<&mut Visibility, With<LoadingOverlay>>,
+    mut fill_q: Query<(&mut Node, &mut BackgroundColor), With<LoadingProgressFill>>,
+    mut dots_q: Query<
+        (&LoadingPulseDot, &mut Node, &mut BackgroundColor),
+        Without<LoadingProgressFill>,
+    >,
+    mut text_set: ParamSet<(
+        Query<&mut Text, With<LoadingMapText>>,
+        Query<&mut Text, With<LoadingStageText>>,
+        Query<&mut Text, With<LoadingPercentText>>,
+    )>,
+) {
+    let is_loading = *state.get() == GameState::Loading;
+
+    if let Ok(mut vis) = overlay_q.single_mut() {
+        *vis = if is_loading {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+
+    if !is_loading {
+        return;
+    }
+    let Some(loading) = loading else {
+        return;
+    };
+
+    let pct_f = (loading.visual_progress * 100.0).clamp(0.0, 100.0);
+    let pct_int = pct_f.round() as u32;
+
+    if let Ok((mut node, mut bg)) = fill_q.single_mut() {
+        node.width = Val::Percent(pct_f.max(3.0));
+        // Transition fluide cyan -> vert émeraude à l'approche de 100 %
+        let k = (loading.visual_progress).clamp(0.0, 1.0);
+        *bg = BackgroundColor(Color::srgb(
+            0.28 + 0.08 * k,
+            0.88 + 0.10 * k,
+            0.98 - 0.34 * k,
+        ));
+    }
+
+    if let Ok(mut map_text) = text_set.p0().single_mut() {
+        **map_text = crate::i18n::tf("loading.map_subtitle", &[("map", &loading.map_name)]);
+    }
+
+    if let Ok(mut stage_text) = text_set.p1().single_mut() {
+        **stage_text = crate::i18n::tf(
+            loading.stage_key,
+            &[
+                ("loaded", &loading.loaded_count.to_string()),
+                ("total", &loading.total_count.to_string()),
+            ],
+        );
+    }
+
+    if let Ok(mut pct_text) = text_set.p2().single_mut() {
+        **pct_text = crate::i18n::tf("loading.percent", &[("percent", &pct_int.to_string())]);
+    }
+
+    let t = time.elapsed_secs();
+    for (dot, mut node, mut bg) in &mut dots_q {
+        let wave = ((t * 5.2 - dot.index as f32 * 0.55).sin() * 0.5 + 0.5).powf(1.6);
+        let size = 10.0 + wave * 9.0;
+        node.width = Val::Px(size);
+        node.height = Val::Px(size);
+        let base = CHROMA_PALETTE[dot.index % CHROMA_PALETTE.len()].to_srgba();
+        *bg = BackgroundColor(Color::srgba(
+            base.red,
+            base.green,
+            base.blue,
+            0.45 + wave * 0.55,
+        ));
     }
 }
 

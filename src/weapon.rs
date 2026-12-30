@@ -513,6 +513,8 @@ impl WeaponCatalog {
 #[derive(Resource)]
 pub struct BlasterState {
     pub weapon_index: usize,
+    /// Indices des armes possédées par le joueur (démarre avec uniquement l'arme 01 -> index 0).
+    pub unlocked_weapons: Vec<usize>,
     pub ammo_in_mag: u32,
     pub magazine_capacity: u32,
     pub is_reloading: bool,
@@ -545,6 +547,64 @@ pub struct BlasterState {
 }
 
 impl BlasterState {
+    /// Indique si le joueur possède déjà l'arme `weapon_index`.
+    pub fn owns_weapon(&self, weapon_index: usize) -> bool {
+        self.unlocked_weapons.contains(&weapon_index)
+    }
+
+    /// Débloque une nouvelle arme dans l'inventaire du joueur.
+    /// Retourne `true` si l'arme n'était pas encore possédée.
+    pub fn unlock_weapon(&mut self, weapon_index: usize) -> bool {
+        if self.owns_weapon(weapon_index) {
+            return false;
+        }
+        self.unlocked_weapons.push(weapon_index);
+        self.unlocked_weapons.sort_unstable();
+        self.unlocked_weapons.dedup();
+        true
+    }
+
+    /// Réinitialise l'inventaire du joueur à uniquement l'arme de départ (arme 01, index 0).
+    pub fn reset_inventory_to_starter(&mut self, catalog: &WeaponCatalog) {
+        self.unlocked_weapons.clear();
+        self.unlocked_weapons.push(0);
+        let changed = self.weapon_index != 0;
+        self.weapon_index = 0;
+        self.reset_for_weapon(catalog.get(0));
+        if changed {
+            self.skin_dirty = true;
+        }
+    }
+
+    /// Nettoie l'inventaire après un rechargement à chaud du catalogue d'armes.
+    pub fn sanitize_unlocked_weapons(&mut self, weapon_count: usize) {
+        self.unlocked_weapons.retain(|&idx| idx < weapon_count);
+        if weapon_count > 0 && !self.unlocked_weapons.contains(&0) {
+            self.unlocked_weapons.push(0);
+        }
+        self.unlocked_weapons.sort_unstable();
+        self.unlocked_weapons.dedup();
+        if !self.owns_weapon(self.weapon_index) {
+            self.weapon_index = 0;
+            self.skin_dirty = true;
+        }
+    }
+
+    /// Fait défiler les armes possédées (molette de souris).
+    pub fn cycle_unlocked_weapon(&self, delta: i32) -> Option<usize> {
+        if self.unlocked_weapons.len() <= 1 || delta == 0 {
+            return None;
+        }
+        let current_pos = self
+            .unlocked_weapons
+            .iter()
+            .position(|&idx| idx == self.weapon_index)
+            .unwrap_or(0);
+        let len = self.unlocked_weapons.len() as i32;
+        let next_pos = (current_pos as i32 + delta).rem_euclid(len) as usize;
+        Some(self.unlocked_weapons[next_pos])
+    }
+
     /// Réinitialise le chargeur plein et relance l'animation d'équipement (début de carte / respawn / changement d'arme).
     pub fn reset_for_weapon(&mut self, def: &WeaponDefinition) {
         self.magazine_capacity = def.magazine.capacity.max(1);
@@ -788,6 +848,7 @@ pub fn sync_equipped_weapon_skin(
 
         let mut state = BlasterState {
             weapon_index: 0,
+            unlocked_weapons: vec![0],
             ammo_in_mag: def.magazine.capacity,
             magazine_capacity: def.magazine.capacity,
             is_reloading: false,
@@ -1348,11 +1409,10 @@ pub fn handle_weapon_fire_and_reload(
         }
     }
 
-    let mut requested_weapon = requested_weapon_slot_from_keys(&physical_keys, catalog.weapons.len());
-    if requested_weapon.is_none() && catalog.weapons.len() > 1 && wheel_delta != 0 {
-        let len = catalog.weapons.len() as i32;
-        requested_weapon =
-            Some((blaster.weapon_index as i32 + wheel_delta).rem_euclid(len) as usize);
+    let mut requested_weapon = requested_weapon_slot_from_keys(&physical_keys, catalog.weapons.len())
+        .filter(|&slot| blaster.owns_weapon(slot));
+    if requested_weapon.is_none() && wheel_delta != 0 {
+        requested_weapon = blaster.cycle_unlocked_weapon(wheel_delta);
     }
 
     if let Some(next_idx) = requested_weapon {
@@ -1808,7 +1868,7 @@ pub fn animate_weapon_viewmodel(
     let t = time.elapsed_secs();
     let dt = time.delta_secs();
     let current_state = *state.get();
-    let show_weapon = current_state != GameState::MapSelect;
+    let show_weapon = !matches!(current_state, GameState::MapSelect | GameState::Loading);
 
     let Some(blaster) = blaster else {
         return;
@@ -2365,6 +2425,7 @@ mod tests {
         let dummy_handle = Handle::<StandardMaterial>::default();
         let mut rapid_state = BlasterState {
             weapon_index: 1,
+            unlocked_weapons: vec![0, 1],
             ammo_in_mag: 30,
             magazine_capacity: 30,
             is_reloading: false,
@@ -2898,6 +2959,7 @@ mod tests {
         let make_state = || {
             let mut s = BlasterState {
                 weapon_index: 0,
+                unlocked_weapons: vec![0],
                 ammo_in_mag: 25,
                 magazine_capacity: 25,
                 is_reloading: false,
@@ -2960,5 +3022,68 @@ mod tests {
             expected_burst,
             crouched.effective_spread_deg
         );
+    }
+
+    #[test]
+    fn weapon_inventory_starts_with_weapon_01_and_unlocks_via_loot() {
+        let catalog = WeaponCatalog {
+            weapons: vec![
+                WeaponDefinition::builtin_fusil_chromatique(),
+                WeaponDefinition::builtin_hk416f(),
+            ],
+        };
+        let dummy_handle = Handle::<StandardMaterial>::default();
+        let mut state = BlasterState {
+            weapon_index: 0,
+            unlocked_weapons: vec![0],
+            ammo_in_mag: 25,
+            magazine_capacity: 25,
+            is_reloading: false,
+            reload_elapsed: 0.0,
+            reload_duration: 1.45,
+            reload_stage_mask: 0,
+            equip_progress: 1.0,
+            cooldown: 0.0,
+            recoil: 0.0,
+            recoil_yaw_kick: 0.0,
+            is_aiming: false,
+            ads_blend: 0.0,
+            fire_cadence_stress: 0.0,
+            time_since_last_shot: 10.0,
+            dynamic_bloom_deg: 0.0,
+            effective_spread_deg: 0.0,
+            sway_offset: Vec2::ZERO,
+            sway_target: Vec2::ZERO,
+            pending_camera_pitch_kick: 0.0,
+            pending_camera_yaw_kick: 0.0,
+            color_index: 0,
+            crosshair_pulse: 0.0,
+            last_hit_zone: None,
+            last_hit_damage: 0.0,
+            hit_feedback_timer: 0.0,
+            skin_dirty: false,
+            prism_material: dummy_handle.clone(),
+            ring_material: dummy_handle.clone(),
+            red_dot_material: dummy_handle,
+        };
+
+        assert!(state.owns_weapon(0));
+        assert!(!state.owns_weapon(1));
+        assert_eq!(state.cycle_unlocked_weapon(1), None);
+
+        // Déblocage via loot de l'arme 02
+        assert!(state.unlock_weapon(1));
+        assert!(!state.unlock_weapon(1));
+        assert!(state.owns_weapon(1));
+        assert_eq!(state.cycle_unlocked_weapon(1), Some(1));
+
+        state.weapon_index = 1;
+        assert_eq!(state.cycle_unlocked_weapon(1), Some(0));
+
+        // Nouvelle partie -> retour uniquement à l'arme 01
+        state.reset_inventory_to_starter(&catalog);
+        assert_eq!(state.weapon_index, 0);
+        assert_eq!(state.unlocked_weapons, vec![0]);
+        assert!(state.skin_dirty);
     }
 }

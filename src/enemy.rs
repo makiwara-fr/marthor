@@ -10,12 +10,12 @@ use crate::effects::{
     CHROMA_PALETTE, EffectAssets, PaintSplatter, spawn_arrival_sparkles, spawn_colorful_explosion,
     spawn_paint_burst, spawn_paint_splatter,
 };
-use crate::loot::{LootAssets, LootDropProbabilities, LootItem, try_spawn_enemy_loot};
+use crate::loader::{BuildMapMatchEvent, LoadingTracker, PreloadedWeaponAssets};
+use crate::loot::{LootAssets, LootDropKind, LootDropProbabilities, LootItem, try_spawn_enemy_loot};
 use crate::map::{ArenaMap, MapCatalog, MapEntity, SunLight, spawn_map_environment};
 use crate::player::{
     GameState, MatchOutcome, MatchSession, PLAYER_EYE_HEIGHT, PLAYER_MAX_HP, PLAYER_RADIUS, Player,
-    PlayerCamera, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage, grab_cursor,
-    release_cursor,
+    PlayerCamera, ReturnToMapSelectEvent, ToastMessage, release_cursor,
 };
 use crate::weapon::{BlasterState, ChromaProjectile, HitZone, WeaponCatalog};
 
@@ -63,6 +63,28 @@ pub struct EnemyAssets {
     pub peasant_outfit_variants: [Option<Handle<Image>>; 3],
     pub ranger_outfit_variants: [Option<Handle<Image>>; 3],
     pub orb_mesh: Handle<Mesh>,
+}
+
+impl EnemyAssets {
+    /// Retourne tous les handles d'assets externes (modèles 3D + textures) utilisés par les Orcs.
+    pub fn tracked_handles(&self) -> Vec<UntypedHandle> {
+        let mut handles = vec![
+            self.male_scene.clone().untyped(),
+            self.female_scene.clone().untyped(),
+            self.blaster_scene.clone().untyped(),
+        ];
+        for h in self
+            .male_skin_variants
+            .iter()
+            .chain(self.female_skin_variants.iter())
+            .chain(self.peasant_outfit_variants.iter())
+            .chain(self.ranger_outfit_variants.iter())
+            .flatten()
+        {
+            handles.push(h.clone().untyped());
+        }
+        handles
+    }
 }
 
 #[derive(Component)]
@@ -247,24 +269,24 @@ pub fn setup_enemy_assets(
     });
 }
 
-/// Charge la carte sélectionnée, construit son environnement 3D, place le joueur au point
-/// de respawn de son équipe et répartit aléatoirement les ennemis sur les points définis.
+/// Construit l'environnement 3D de la carte sélectionnée (déclenché par le loader),
+/// place le joueur au point de respawn de son équipe, répartit aléatoirement les ennemis
+/// et confie le suivi des assets graphiques au `LoadingTracker`.
 pub fn handle_start_map_match(
     mut commands: Commands,
-    mut start_events: EventReader<StartMapMatchEvent>,
-    mut next_state: ResMut<NextState<GameState>>,
+    mut build_events: EventReader<BuildMapMatchEvent>,
+    mut loading: ResMut<LoadingTracker>,
     mut catalog: ResMut<MapCatalog>,
-    (mut session, mut toast, mut blaster, weapon_catalog): (
+    (mut session, mut blaster, weapon_catalog, preloaded_weapons): (
         ResMut<MatchSession>,
-        ResMut<ToastMessage>,
         Option<ResMut<BlasterState>>,
         Res<WeaponCatalog>,
+        Option<Res<PreloadedWeaponAssets>>,
     ),
-    (enemy_assets, effect_assets, asset_server, sound): (
+    (enemy_assets, effect_assets, asset_server): (
         Option<Res<EnemyAssets>>,
         Res<EffectAssets>,
         Res<AssetServer>,
-        Res<SoundEngine>,
     ),
     (mut meshes, mut materials, mut images, mut scenery_cache): (
         ResMut<Assets<Mesh>>,
@@ -272,7 +294,6 @@ pub fn handle_start_map_match(
         ResMut<Assets<Image>>,
         ResMut<ProceduralSceneryCache>,
     ),
-    mut windows: Query<&mut Window, With<PrimaryWindow>>,
     mut player_q: Query<(&mut Player, &mut Transform), (Without<PlayerCamera>, Without<SunLight>)>,
     (mut cam_q, mut cam_entities_q, mut suns_q): (
         Query<&mut Transform, (With<PlayerCamera>, Without<SunLight>)>,
@@ -289,7 +310,7 @@ pub fn handle_start_map_match(
         )>,
     >,
 ) {
-    let Some(ev) = start_events.read().last().copied() else {
+    let Some(ev) = build_events.read().last().copied() else {
         return;
     };
     let Some(assets) = enemy_assets else {
@@ -350,8 +371,7 @@ pub fn handle_start_map_match(
     }
 
     if let Some(ref mut b) = blaster {
-        let def = weapon_catalog.get(b.weapon_index);
-        b.reset_for_weapon(def);
+        b.reset_inventory_to_starter(&weapon_catalog);
     }
 
     // 4. Répartition aléatoire des ennemis de la carte sur ses points de respawn définis
@@ -459,25 +479,24 @@ pub fn handle_start_map_match(
         outcome: None,
     };
 
+    let mut tracked_handles = new_arena.tracked_assets.clone();
+    tracked_handles.extend(assets.tracked_handles());
+    if let Some(preloaded) = preloaded_weapons {
+        tracked_handles.extend(preloaded.tracked_handles());
+    }
+    let mipmap_images = new_arena.mipmap_images.clone();
+
     commands.insert_resource(new_arena);
 
-    if let Ok(mut window) = windows.single_mut() {
-        grab_cursor(&mut window);
-    }
-
-    sound.play(SoundEffect::WaveFanfare);
-    toast.show(
-        crate::i18n::tf(
-            "toast.map_started",
-            &[
-                ("map", &map_def.display_name()),
-                ("enemies", &chosen_spawns.len().to_string()),
-                ("duration", &map_def.formatted_duration()),
-            ],
-        ),
-        3.2,
+    let toast_msg = crate::i18n::tf(
+        "toast.map_started",
+        &[
+            ("map", &map_def.display_name()),
+            ("enemies", &chosen_spawns.len().to_string()),
+            ("duration", &map_def.formatted_duration()),
+        ],
     );
-    next_state.set(GameState::Playing);
+    loading.register_built_map_assets(tracked_handles, mipmap_images, Some((toast_msg, 3.2)));
 }
 
 /// Retourne proprement à l'écran de sélection de carte.
@@ -1734,12 +1753,24 @@ pub fn handle_projectile_enemy_hits(
         Without<EnemyHealthOrb>,
     >,
     global_tfs: Query<&GlobalTransform>,
+    existing_loots: Query<&LootItem>,
     mut orbs: Query<
         (&mut Transform, &EnemyHealthOrb),
         (Without<EnemyOrc>, Without<ChromaProjectile>),
     >,
 ) {
     let mut newly_alerted_positions: Vec<Vec3> = Vec::new();
+    let mut unavailable_weapons: Vec<usize> = blaster
+        .as_ref()
+        .map(|b| b.unlocked_weapons.clone())
+        .unwrap_or_else(|| vec![0]);
+    for loot in &existing_loots {
+        if let LootDropKind::Weapon { weapon_index } = loot.kind {
+            if !unavailable_weapons.contains(&weapon_index) {
+                unavailable_weapons.push(weapon_index);
+            }
+        }
+    }
 
     for (proj_entity, proj_tf, proj) in &projectiles {
         let seg_start = proj.prev_pos;
@@ -1819,16 +1850,19 @@ pub fn handle_projectile_enemy_hits(
                 session.team_kills += 1;
                 session.enemies_remaining = session.enemies_remaining.saturating_sub(1);
                 session.score += 100;
-                let current_weapon = blaster.as_ref().map(|b| b.weapon_index);
-                try_spawn_enemy_loot(
+                if let Some(LootDropKind::Weapon { weapon_index }) = try_spawn_enemy_loot(
                     &mut commands,
                     &loot_probs,
                     &loot_assets,
                     &weapon_catalog,
                     &asset_server,
-                    current_weapon,
+                    &unavailable_weapons,
                     enemy_tf.translation,
-                );
+                ) {
+                    if !unavailable_weapons.contains(&weapon_index) {
+                        unavailable_weapons.push(weapon_index);
+                    }
+                }
                 commands.entity(enemy_entity).despawn();
             } else {
                 let hp_ratio = (orc.hp / orc.max_hp.max(1.0)).clamp(0.0, 1.0);

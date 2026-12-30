@@ -126,17 +126,45 @@ impl LootDropProbabilities {
         self
     }
 
-    /// Tire aléatoirement un item à faire apparaître (ou `None`) selon les probabilités définies.
+    /// Calcule les probabilités effectives `(p_health, p_weapon)` en tenant compte des armes
+    /// déjà possédées par le joueur ou déjà présentes au sol en tant que loot.
     ///
-    /// Lorsqu'une arme est tirée et que plusieurs armes existent dans le catalogue,
-    /// choisit prioritairement une arme différente de celle actuellement équipée.
+    /// - Le joueur démarre avec l'arme 01 (index `0`), qui ne fait pas partie du pool de loot.
+    /// - Chaque autre arme (`1..available_weapons`) dispose d'une part égale de `weapon_drop_chance`.
+    /// - Si une arme est déjà possédée ou déjà au sol, sa probabilité d'apparition est transférée
+    ///   à celle du health pack (`p_health`). La probabilité de ne rien faire apparaître reste inchangée.
+    pub fn adjusted_probabilities(
+        &self,
+        available_weapons: usize,
+        unavailable_weapons: &[usize],
+    ) -> (f32, f32) {
+        let (p_health, p_weapon) = self.effective_probabilities();
+        let total_lootable = available_weapons.saturating_sub(1);
+        if total_lootable == 0 {
+            return (p_health + p_weapon, 0.0);
+        }
+
+        let remaining_lootable = (1..available_weapons)
+            .filter(|idx| !unavailable_weapons.contains(idx))
+            .count();
+
+        let effective_weapon = p_weapon * (remaining_lootable as f32 / total_lootable as f32);
+        let transferred_to_health = p_weapon - effective_weapon;
+        (p_health + transferred_to_health, effective_weapon)
+    }
+
+    /// Tire aléatoirement un item à faire apparaître (ou `None`) selon les probabilités ajustées.
+    ///
+    /// Seules les armes (`1..available_weapons`) absentes de `unavailable_weapons` peuvent tomber ;
+    /// la probabilité des armes déjà possédées ou déjà au sol est reportée sur le health pack.
     pub fn roll_drop(
         &self,
         rng: &mut impl Rng,
         available_weapons: usize,
-        current_weapon_index: Option<usize>,
+        unavailable_weapons: &[usize],
     ) -> Option<LootDropKind> {
-        let (p_health, p_weapon) = self.effective_probabilities();
+        let (p_health, p_weapon) =
+            self.adjusted_probabilities(available_weapons, unavailable_weapons);
         if p_health + p_weapon <= 0.0 {
             return None;
         }
@@ -148,21 +176,16 @@ impl LootDropProbabilities {
             });
         }
 
-        if roll < p_health + p_weapon && available_weapons > 0 {
-            let chosen_weapon = if available_weapons > 1 {
-                if let Some(curr) = current_weapon_index {
-                    let candidates: Vec<usize> =
-                        (0..available_weapons).filter(|&i| i != curr).collect();
-                    candidates[rng.gen_range(0..candidates.len())]
-                } else {
-                    rng.gen_range(0..available_weapons)
-                }
-            } else {
-                0
-            };
-            return Some(LootDropKind::Weapon {
-                weapon_index: chosen_weapon,
-            });
+        if roll < p_health + p_weapon {
+            let candidates: Vec<usize> = (1..available_weapons)
+                .filter(|idx| !unavailable_weapons.contains(idx))
+                .collect();
+            if !candidates.is_empty() {
+                let chosen_weapon = candidates[rng.gen_range(0..candidates.len())];
+                return Some(LootDropKind::Weapon {
+                    weapon_index: chosen_weapon,
+                });
+            }
         }
 
         None
@@ -236,21 +259,19 @@ pub struct LootItem {
 }
 
 /// Tente de faire apparaître un item aléatoire à la position d'un ennemi éliminé.
+/// Retourne le type d'item effectivement apparu (`None` si aucun loot n'a été généré).
 pub fn try_spawn_enemy_loot(
     commands: &mut Commands,
     probabilities: &LootDropProbabilities,
     loot_assets: &LootAssets,
     weapon_catalog: &WeaponCatalog,
     asset_server: &AssetServer,
-    current_weapon_index: Option<usize>,
+    unavailable_weapons: &[usize],
     ground_position: Vec3,
-) {
+) -> Option<LootDropKind> {
     let mut rng = rand::thread_rng();
-    let Some(kind) =
-        probabilities.roll_drop(&mut rng, weapon_catalog.weapons.len(), current_weapon_index)
-    else {
-        return;
-    };
+    let kind =
+        probabilities.roll_drop(&mut rng, weapon_catalog.weapons.len(), unavailable_weapons)?;
 
     let base_y = ground_position.y.max(0.0) + 0.78;
     let spawn_pos = Vec3::new(ground_position.x, base_y, ground_position.z);
@@ -350,6 +371,8 @@ pub fn try_spawn_enemy_loot(
                 });
         }
     }
+
+    Some(kind)
 }
 
 /// Anime les items au sol (flottement, rotation, disparition en fin de vie)
@@ -436,10 +459,11 @@ pub fn update_loot_items(
             LootDropKind::Weapon { weapon_index } => {
                 if let Some(ref mut b) = blaster {
                     let def = weapon_catalog.get(weapon_index);
-                    let is_new_weapon = b.weapon_index != weapon_index;
+                    let newly_unlocked = b.unlock_weapon(weapon_index);
+                    let switched_weapon = b.weapon_index != weapon_index;
                     b.weapon_index = weapon_index;
                     b.reset_for_weapon(def);
-                    if is_new_weapon {
+                    if newly_unlocked || switched_weapon {
                         b.skin_dirty = true;
                         toast.show(
                             crate::i18n::tf("toast.weapon_new", &[("weapon", &def.display_name())]),
@@ -492,7 +516,7 @@ mod tests {
         let p = LootDropProbabilities::new(0.0, 0.0);
         let mut rng = rand::thread_rng();
         for _ in 0..64 {
-            assert_eq!(p.roll_drop(&mut rng, 3, Some(0)), None);
+            assert_eq!(p.roll_drop(&mut rng, 3, &[0]), None);
         }
     }
 
@@ -502,25 +526,75 @@ mod tests {
         let mut rng = rand::thread_rng();
         for _ in 0..32 {
             assert_eq!(
-                p.roll_drop(&mut rng, 3, Some(0)),
+                p.roll_drop(&mut rng, 3, &[0]),
                 Some(LootDropKind::HealthPack { amount: 20 })
             );
         }
     }
 
     #[test]
-    fn guaranteed_weapon_drop_picks_different_weapon_when_multiple_exist() {
+    fn guaranteed_weapon_drop_only_picks_unowned_non_starter_weapons() {
         let p = LootDropProbabilities::new(0.0, 1.0);
         let mut rng = rand::thread_rng();
+        // Avec 2 armes (01 départ, 02 non possédée) : 100% arme 02
+        for _ in 0..32 {
+            assert_eq!(
+                p.roll_drop(&mut rng, 2, &[0]),
+                Some(LootDropKind::Weapon { weapon_index: 1 })
+            );
+        }
+        // Avec 3 armes dont la 02 déjà possédée : 50% arme 03 et 50% health pack (jamais 01 ni 02)
         for _ in 0..64 {
-            let drop = p.roll_drop(&mut rng, 3, Some(1));
-            match drop {
-                Some(LootDropKind::Weapon { weapon_index }) => {
-                    assert!(weapon_index < 3);
-                    assert_ne!(weapon_index, 1);
-                }
-                other => panic!("attendait une arme différente de 1, obtenu {:?}", other),
+            match p.roll_drop(&mut rng, 3, &[0, 1]) {
+                Some(LootDropKind::Weapon { weapon_index: 2 })
+                | Some(LootDropKind::HealthPack { amount: 20 }) => {}
+                other => panic!(
+                    "attendait l'arme 2 ou un health pack (proba transférée), obtenu {:?}",
+                    other
+                ),
             }
+        }
+    }
+
+    #[test]
+    fn existing_weapon_probability_is_added_to_health_pack_chance() {
+        let p = LootDropProbabilities::default(); // 0.45 health, 0.25 weapon, 0.30 nothing
+
+        // 2 armes au catalogue (01 départ + 02 lootable) :
+        let (h0, w0) = p.adjusted_probabilities(2, &[0]);
+        assert!((h0 - 0.45).abs() < 1e-5);
+        assert!((w0 - 0.25).abs() < 1e-5);
+
+        // Si l'arme 02 est déjà possédée ou déjà au sol, sa proba (0.25) s'ajoute au health pack -> 0.70
+        let (h1, w1) = p.adjusted_probabilities(2, &[0, 1]);
+        assert!((h1 - 0.70).abs() < 1e-5);
+        assert!(w1.abs() < 1e-5);
+
+        // 3 armes au catalogue (01 départ + 02 et 03 lootables, 0.125 chacune) :
+        let (h_partial, w_partial) = p.adjusted_probabilities(3, &[0, 1]);
+        assert!((h_partial - 0.575).abs() < 1e-5);
+        assert!((w_partial - 0.125).abs() < 1e-5);
+
+        // Toutes les armes déjà possédées -> toute la proba d'arme passe sur le health pack
+        let (h_all, w_all) = p.adjusted_probabilities(3, &[0, 1, 2]);
+        assert!((h_all - 0.70).abs() < 1e-5);
+        assert!(w_all.abs() < 1e-5);
+
+        // Catalogue avec uniquement l'arme 01 -> toute la proba d'arme passe sur le health pack
+        let (h_single, w_single) = p.adjusted_probabilities(1, &[0]);
+        assert!((h_single - 0.70).abs() < 1e-5);
+        assert!(w_single.abs() < 1e-5);
+    }
+
+    #[test]
+    fn weapon_drop_becomes_health_pack_when_all_weapons_already_exist() {
+        let p = LootDropProbabilities::new(0.0, 1.0);
+        let mut rng = rand::thread_rng();
+        for _ in 0..32 {
+            assert_eq!(
+                p.roll_drop(&mut rng, 2, &[0, 1]),
+                Some(LootDropKind::HealthPack { amount: 20 })
+            );
         }
     }
 }

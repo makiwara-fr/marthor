@@ -25,6 +25,7 @@ pub fn crouch_spread_multiplier(crouch_blend: f32) -> f32 {
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum GameState {
     #[default]
+    Loading,
     MapSelect,
     Playing,
     Paused,
@@ -238,6 +239,7 @@ pub fn handle_pause_and_shortcuts(
     };
 
     match state.get() {
+        GameState::Loading => {}
         GameState::MapSelect => {
             if !catalog.maps.is_empty() {
                 if physical_keys.just_pressed(KeyCode::ArrowUp) && catalog.selected_index > 0 {
@@ -254,7 +256,6 @@ pub fn handle_pause_and_shortcuts(
                     start_events.write(StartMapMatchEvent {
                         map_index: catalog.selected_index,
                     });
-                    grab_cursor(&mut window);
                 }
             }
         }
@@ -280,7 +281,6 @@ pub fn handle_pause_and_shortcuts(
                 start_events.write(StartMapMatchEvent {
                     map_index: session.map_index,
                 });
-                grab_cursor(&mut window);
             } else if physical_keys.just_pressed(KeyCode::Tab)
                 || controls.just_pressed(&controls.pause, &physical_keys, &logical_keys)
             {
@@ -346,6 +346,7 @@ pub fn handle_pause_and_shortcuts(
 
         *weapon_catalog = WeaponCatalog::load_or_create();
         if let Some(ref mut b) = blaster {
+            b.sanitize_unlocked_weapons(weapon_catalog.weapons.len());
             let idx = b.weapon_index.min(weapon_catalog.weapons.len() - 1);
             b.weapon_index = idx;
             b.reset_for_weapon(weapon_catalog.get(idx));

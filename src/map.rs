@@ -455,6 +455,10 @@ pub struct ArenaMap {
     pub team_spawn_pos: Vec3,
     pub team_spawn_yaw: f32,
     pub team_spawn_radius: f32,
+    /// Handles d'assets externes (textures, modèles 3D glTF) chargés pour cette carte.
+    pub tracked_assets: Vec<UntypedHandle>,
+    /// Identifiants d'images photographiques nécessitant la génération de mipmaps.
+    pub mipmap_images: Vec<AssetId<Image>>,
 }
 
 impl ArenaMap {
@@ -820,11 +824,21 @@ fn resolve_material_texture(
     asset_server: &AssetServer,
     images: &mut Assets<Image>,
     scenery_cache: &mut ProceduralSceneryCache,
+    tracked_assets: &mut Vec<UntypedHandle>,
+    mipmap_images: &mut Vec<AssetId<Image>>,
 ) -> Handle<Image> {
     if let Some(proc_tex) = scenery_cache.resolve_texture(path, images) {
         proc_tex
     } else {
-        load_repeating_texture(asset_server, path, is_srgb)
+        let handle = load_repeating_texture(asset_server, path, is_srgb);
+        let untyped = handle.clone().untyped();
+        if !tracked_assets.iter().any(|h| h.id() == untyped.id()) {
+            tracked_assets.push(untyped);
+        }
+        if path.starts_with("textures/medieval/") && !mipmap_images.contains(&handle.id()) {
+            mipmap_images.push(handle.id());
+        }
+        handle
     }
 }
 
@@ -834,21 +848,44 @@ fn build_material_library(
     images: &mut Assets<Image>,
     scenery_cache: &mut ProceduralSceneryCache,
     asset_server: &AssetServer,
+    tracked_assets: &mut Vec<UntypedHandle>,
+    mipmap_images: &mut Vec<AssetId<Image>>,
 ) -> HashMap<String, ResolvedMaterial> {
     let mut library = HashMap::with_capacity(env.materials.len());
     for (name, cfg) in &env.materials {
-        let base_color_texture = cfg
-            .base_color_texture
-            .as_deref()
-            .map(|p| resolve_material_texture(p, true, asset_server, images, scenery_cache));
-        let normal_map_texture = cfg
-            .normal_map_texture
-            .as_deref()
-            .map(|p| resolve_material_texture(p, false, asset_server, images, scenery_cache));
-        let arm_texture = cfg
-            .arm_texture
-            .as_deref()
-            .map(|p| resolve_material_texture(p, false, asset_server, images, scenery_cache));
+        let base_color_texture = cfg.base_color_texture.as_deref().map(|p| {
+            resolve_material_texture(
+                p,
+                true,
+                asset_server,
+                images,
+                scenery_cache,
+                tracked_assets,
+                mipmap_images,
+            )
+        });
+        let normal_map_texture = cfg.normal_map_texture.as_deref().map(|p| {
+            resolve_material_texture(
+                p,
+                false,
+                asset_server,
+                images,
+                scenery_cache,
+                tracked_assets,
+                mipmap_images,
+            )
+        });
+        let arm_texture = cfg.arm_texture.as_deref().map(|p| {
+            resolve_material_texture(
+                p,
+                false,
+                asset_server,
+                images,
+                scenery_cache,
+                tracked_assets,
+                mipmap_images,
+            )
+        });
 
         let roughness = if arm_texture.is_some() {
             1.0
@@ -1078,7 +1115,17 @@ pub fn spawn_map_environment(
         ..default()
     });
 
-    let mat_lib = build_material_library(env, materials, images, scenery_cache, asset_server);
+    let mut tracked_assets: Vec<UntypedHandle> = Vec::new();
+    let mut mipmap_images: Vec<AssetId<Image>> = Vec::new();
+    let mat_lib = build_material_library(
+        env,
+        materials,
+        images,
+        scenery_cache,
+        asset_server,
+        &mut tracked_assets,
+        &mut mipmap_images,
+    );
 
     // 1. Sol (damier pastel ou dallage / pavés PBR médiévaux + avenues pavées)
     let tile_size = env.tile_size.max(2.0);
@@ -1508,7 +1555,13 @@ pub fn spawn_map_environment(
             let scene = scene_cache
                 .entry(prop.model.clone())
                 .or_insert_with(|| {
-                    asset_server.load(GltfAssetLabel::Scene(0).from_asset(prop.model.clone()))
+                    let h: Handle<Scene> =
+                        asset_server.load(GltfAssetLabel::Scene(0).from_asset(prop.model.clone()));
+                    let untyped = h.clone().untyped();
+                    if !tracked_assets.iter().any(|x| x.id() == untyped.id()) {
+                        tracked_assets.push(untyped);
+                    }
+                    h
                 })
                 .clone();
             let pos = Vec3::from_array(prop.position);
@@ -1566,6 +1619,10 @@ pub fn spawn_map_environment(
     if !env.clouds.is_empty() {
         let cloud_scene: Handle<Scene> =
             asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/cloud.glb"));
+        let cloud_untyped = cloud_scene.clone().untyped();
+        if !tracked_assets.iter().any(|x| x.id() == cloud_untyped.id()) {
+            tracked_assets.push(cloud_untyped);
+        }
         let has_alpine_sky = env.sky.as_ref().is_some_and(|s| s.enabled);
         for (idx, c) in env.clouds.iter().enumerate() {
             let pos = Vec3::new(c[0], c[1], c[2]);
@@ -1681,6 +1738,8 @@ pub fn spawn_map_environment(
         team_spawn_pos: team_pos,
         team_spawn_yaw: map_def.team_spawn.yaw_degrees.to_radians(),
         team_spawn_radius: pad_r,
+        tracked_assets,
+        mipmap_images,
     }
 }
 
@@ -2000,6 +2059,8 @@ mod tests {
             team_spawn_pos: Vec3::new(0.0, 0.0, 26.0),
             team_spawn_yaw: 0.0,
             team_spawn_radius: 2.6,
+            tracked_assets: Vec::new(),
+            mipmap_images: Vec::new(),
         };
         let resolved =
             arena.resolve_horizontal_circle(Vec3::new(2.2, 0.0, 0.0), 0.55, 0.0, 1.85);
@@ -2023,6 +2084,8 @@ mod tests {
             team_spawn_pos: Vec3::new(0.0, 0.0, 26.0),
             team_spawn_yaw: 0.0,
             team_spawn_radius: 2.6,
+            tracked_assets: Vec::new(),
+            mipmap_images: Vec::new(),
         };
         let ground = arena.ground_height_under(0.0, 0.0, 0.55, 1.7);
         assert!((ground - 1.6).abs() < 0.01);
@@ -2041,6 +2104,8 @@ mod tests {
             team_spawn_pos: Vec3::new(0.0, 0.0, 26.0),
             team_spawn_yaw: 0.0,
             team_spawn_radius: 2.6,
+            tracked_assets: Vec::new(),
+            mipmap_images: Vec::new(),
         };
         assert!(!arena.has_line_of_sight(Vec3::new(0.0, 1.2, -6.0), Vec3::new(0.0, 1.2, 6.0)));
         assert!(arena.has_line_of_sight(Vec3::new(5.0, 1.2, -6.0), Vec3::new(5.0, 1.2, 6.0)));
@@ -2059,6 +2124,8 @@ mod tests {
             team_spawn_pos: Vec3::new(0.0, 0.0, 26.0),
             team_spawn_yaw: 0.0,
             team_spawn_radius: 2.6,
+            tracked_assets: Vec::new(),
+            mipmap_images: Vec::new(),
         };
 
         // Impact sur la face +Z de l'obstacle (z = 2.0)
@@ -2092,6 +2159,8 @@ mod tests {
         ))
             .init_state::<crate::player::GameState>()
             .add_event::<crate::player::StartMapMatchEvent>()
+            .add_event::<crate::loader::BuildMapMatchEvent>()
+            .init_resource::<crate::loader::LoadingTracker>()
             .init_asset::<Mesh>()
             .init_asset::<StandardMaterial>()
             .init_asset::<Image>()

@@ -69,6 +69,16 @@ victory_by_score = "Temps écoulé — Votre équipe a plus de kills que les enn
 defeat_by_score = "Temps écoulé — Votre équipe n'a pas plus de kills que les ennemis."
 summary = "{reason}\nCarte : {map}  |  Kills Équipe : {team} — Kills Ennemis : {enemy}  |  Orcs restants : {left} / {total}  |  Durée : {duration}"
 
+[loading]
+title = "CHARGEMENT DES ÉLÉMENTS GRAPHIQUES"
+map_subtitle = "Préparation de « {map} »…"
+stage_geometry = "Construction de l'environnement 3D…"
+stage_assets = "Chargement des modèles 3D et textures ({loaded} / {total})…"
+stage_mipmaps = "Optimisation des textures et mipmaps ({loaded} / {total})…"
+stage_scenes = "Initialisation des personnages et animations…"
+stage_warmup = "Préchauffage du rendu GPU…"
+percent = "{percent} %"
+
 [toast]
 sound_off = "Son coupé (M pour réactiver)"
 sound_on = "Son activé !"

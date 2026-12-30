@@ -7,6 +7,7 @@ mod facade;
 mod garden_scenery;
 mod hud;
 mod i18n;
+mod loader;
 mod loot;
 mod map;
 mod player;
@@ -33,7 +34,11 @@ use enemy::{
 use garden_scenery::{animate_garden, animate_village};
 use hud::{
     handle_hud_buttons, install_ui_fonts, setup_hud, update_hud_gameplay, update_hud_overlays,
-    update_hud_vitals,
+    update_hud_vitals, update_loading_overlay,
+};
+use loader::{
+    BuildMapMatchEvent, drive_loading_pipeline, handle_start_map_requests,
+    setup_loader_and_preload,
 };
 use loot::{LootDropProbabilities, setup_loot_assets, update_loot_items};
 use map::{
@@ -112,6 +117,7 @@ fn main() {
 
     app.init_state::<GameState>()
         .add_event::<StartMapMatchEvent>()
+        .add_event::<BuildMapMatchEvent>()
         .add_event::<ReturnToMapSelectEvent>()
         .insert_resource(controls_cfg)
         .insert_resource(resolved_controls)
@@ -133,6 +139,7 @@ fn main() {
                 spawn_player,
                 sync_initial_sky_and_fog,
                 setup_enemy_assets,
+                setup_loader_and_preload,
                 setup_hud,
             )
                 .chain(),
@@ -144,6 +151,8 @@ fn main() {
                     update_logical_key_state,
                     handle_pause_and_shortcuts,
                     handle_hud_buttons,
+                    handle_start_map_requests,
+                    drive_loading_pipeline,
                     handle_start_map_match,
                     handle_return_to_map_select,
                     sync_equipped_weapon_skin,
@@ -173,6 +182,7 @@ fn main() {
                     update_hud_gameplay,
                     update_hud_vitals,
                     update_hud_overlays,
+                    update_loading_overlay,
                 )
                     .chain(),
             )

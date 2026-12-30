@@ -57,6 +57,7 @@ objective_tag = "Mode Chat (2 équipes) : réduisez les PV d'un ennemi à 0 pour
 launch = "LANCER LA CARTE SÉLECTIONNÉE (ENTRÉE)"
 card_title = "{index}. {name}   [Durée : {duration}  •  {enemies} ennemis]"
 card_title_tag = "{index}. {name}   [Durée : {duration}  •  {team_size} vs {team_size}]"
+card_details = "Environnement : {size}m × {size}m ({obstacles} obstacles)  |  {spawns} points de spawn ennemis  |  Cliquez pour jouer"
 
 [controls]
 short = "Contrôles : {move_keys} ({layout})  |  Saut : {jump}  |  Accroupir : {crouch}  |  Tir : Clic {fire}  |  Viser : Clic {aim}  |  Arme : 1-2 / Molette  |  Recharger : {reload}  |  Vidéo : {video}"

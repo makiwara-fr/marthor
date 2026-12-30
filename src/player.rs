@@ -32,30 +32,81 @@ pub enum GameState {
     MatchEnded,
 }
 
+/// Mode de jeu sélectionnable sur la page d'accueil.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum GameMode {
+    /// Mode par défaut : éliminez tous les Orcs ennemis avant la fin du chrono.
+    #[default]
+    BattleRoyale,
+    /// Mode « Chat » (Freeze Tag) : 2 équipes (joueur + IA vs IA), figer les ennemis et réactiver ses coéquipiers.
+    FreezeTag,
+}
+
+impl GameMode {
+    pub fn display_name(self) -> String {
+        crate::i18n::t(match self {
+            Self::BattleRoyale => "gamemode.battle_royale",
+            Self::FreezeTag => "gamemode.freeze_tag",
+        })
+    }
+}
+
+/// Mode de jeu actuellement sélectionné sur la page d'accueil.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SelectedGameMode(pub GameMode);
+
+/// Équipe d'un combattant (utilisée notamment en mode « Chat »).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Team {
+    /// Équipe du joueur (le joueur + ses coéquipiers IA).
+    PlayerTeam,
+    /// Équipe adverse (IA uniquement).
+    #[default]
+    EnemyTeam,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchOutcome {
-    /// Tous les ennemis de la carte ont été éliminés avant la fin du chrono.
+    /// Tous les ennemis de la carte ont été éliminés avant la fin du chrono (Battle Royal).
     VictoryAllEliminated,
-    /// Temps écoulé et l'équipe du joueur a strictement plus de kills que les ennemis.
+    /// Toute l'équipe adverse est figée simultanément (mode Chat).
+    VictoryAllEnemiesFrozen,
+    /// Toute l'équipe du joueur est figée simultanément (mode Chat).
+    DefeatAllAlliesFrozen,
+    /// Temps écoulé et l'équipe du joueur a strictement plus de points/kills que les ennemis.
     VictoryByScore,
-    /// Temps écoulé et l'équipe du joueur n'a pas plus de kills que les ennemis.
+    /// Temps écoulé et égalité parfaite au score (mode Chat).
+    DrawByScore,
+    /// Temps écoulé et l'équipe du joueur n'a pas plus de points/kills que les ennemis.
     DefeatByScore,
 }
 
 impl MatchOutcome {
     pub fn is_victory(self) -> bool {
-        matches!(self, Self::VictoryAllEliminated | Self::VictoryByScore)
+        matches!(
+            self,
+            Self::VictoryAllEliminated | Self::VictoryAllEnemiesFrozen | Self::VictoryByScore
+        )
     }
 
     pub fn headline(self) -> String {
-        crate::i18n::t(if self.is_victory() { "outcome.victory" } else { "outcome.defeat" })
+        crate::i18n::t(match self {
+            Self::DrawByScore => "outcome.draw",
+            _ if self.is_victory() => "outcome.victory",
+            _ => "outcome.defeat",
+        })
     }
 
-    pub fn reason_text(self) -> String {
-        crate::i18n::t(match self {
-            Self::VictoryAllEliminated => "outcome.victory_all_eliminated",
-            Self::VictoryByScore => "outcome.victory_by_score",
-            Self::DefeatByScore => "outcome.defeat_by_score",
+    pub fn reason_text(self, mode: GameMode) -> String {
+        crate::i18n::t(match (mode, self) {
+            (_, Self::VictoryAllEliminated) => "outcome.victory_all_eliminated",
+            (_, Self::VictoryAllEnemiesFrozen) => "outcome.victory_all_enemies_frozen",
+            (_, Self::DefeatAllAlliesFrozen) => "outcome.defeat_all_allies_frozen",
+            (GameMode::FreezeTag, Self::VictoryByScore) => "outcome.tag_victory_by_score",
+            (GameMode::FreezeTag, Self::DefeatByScore) => "outcome.tag_defeat_by_score",
+            (_, Self::DrawByScore) => "outcome.draw_by_score",
+            (_, Self::VictoryByScore) => "outcome.victory_by_score",
+            (_, Self::DefeatByScore) => "outcome.defeat_by_score",
         })
     }
 }
@@ -63,12 +114,15 @@ impl MatchOutcome {
 /// État complet de la partie en cours sur la carte choisie.
 #[derive(Resource, Debug, Clone)]
 pub struct MatchSession {
+    pub game_mode: GameMode,
     pub map_index: usize,
     pub map_name: String,
     pub duration_secs: f32,
     pub time_remaining: f32,
     pub total_enemies: usize,
     pub enemies_remaining: usize,
+    pub allies_total: usize,
+    pub allies_active: usize,
     pub team_kills: u32,
     pub enemy_kills: u32,
     pub score: u32,
@@ -78,12 +132,15 @@ pub struct MatchSession {
 impl Default for MatchSession {
     fn default() -> Self {
         Self {
+            game_mode: GameMode::BattleRoyale,
             map_index: 0,
             map_name: "Cour Chromatique".to_string(),
             duration_secs: 180.0,
             time_remaining: 180.0,
             total_enemies: 10,
             enemies_remaining: 10,
+            allies_total: 1,
+            allies_active: 1,
             team_kills: 0,
             enemy_kills: 0,
             score: 0,
@@ -105,12 +162,23 @@ impl MatchSession {
         format!("{:02}:{:02}", elapsed / 60, elapsed % 60)
     }
 
-    /// Règle de fin au temps : victoire si et seulement si `team_kills > enemy_kills`.
+    /// Règle de fin au temps (Battle Royal) : victoire si et seulement si `team_kills > enemy_kills`.
     pub fn evaluate_timeout_outcome(team_kills: u32, enemy_kills: u32) -> MatchOutcome {
         if team_kills > enemy_kills {
             MatchOutcome::VictoryByScore
         } else {
             MatchOutcome::DefeatByScore
+        }
+    }
+
+    /// Règle de fin au temps en mode « Chat » : l'équipe avec le plus de points gagne (égalité possible).
+    pub fn evaluate_freeze_tag_timeout_outcome(team_points: u32, enemy_points: u32) -> MatchOutcome {
+        if team_points > enemy_points {
+            MatchOutcome::VictoryByScore
+        } else if enemy_points > team_points {
+            MatchOutcome::DefeatByScore
+        } else {
+            MatchOutcome::DrawByScore
         }
     }
 }
@@ -140,6 +208,8 @@ pub struct Player {
     pub max_hp: i32,
     pub hit_flash: f32,
     pub boop_invuln_timer: f32,
+    /// En mode « Chat », indique si le joueur est figé en attendant qu'un coéquipier le réactive.
+    pub frozen: bool,
 }
 
 impl Player {
@@ -194,6 +264,7 @@ pub fn spawn_player(
                 max_hp: PLAYER_MAX_HP,
                 hit_flash: 0.0,
                 boop_invuln_timer: 0.0,
+                frozen: false,
             },
         ))
         .with_children(|parent| {
@@ -220,6 +291,7 @@ pub fn handle_pause_and_shortcuts(
         EventWriter<ReturnToMapSelectEvent>,
     ),
     mut catalog: ResMut<MapCatalog>,
+    mut selected_mode: ResMut<SelectedGameMode>,
     (mut weapon_catalog, mut blaster): (ResMut<WeaponCatalog>, Option<ResMut<BlasterState>>),
     session: Res<MatchSession>,
     (physical_keys, logical_keys): (Res<ButtonInput<KeyCode>>, Res<LogicalKeyState>),
@@ -241,6 +313,12 @@ pub fn handle_pause_and_shortcuts(
     match state.get() {
         GameState::Loading => {}
         GameState::MapSelect => {
+            if physical_keys.just_pressed(KeyCode::ArrowLeft) {
+                selected_mode.0 = GameMode::BattleRoyale;
+            }
+            if physical_keys.just_pressed(KeyCode::ArrowRight) {
+                selected_mode.0 = GameMode::FreezeTag;
+            }
             if !catalog.maps.is_empty() {
                 if physical_keys.just_pressed(KeyCode::ArrowUp) && catalog.selected_index > 0 {
                     catalog.selected_index -= 1;
@@ -484,6 +562,13 @@ pub fn player_move(
         return;
     }
 
+    if player.frozen {
+        player.horizontal_speed = 0.0;
+        player.velocity_y = 0.0;
+        player.knockback = Vec3::ZERO;
+        return;
+    }
+
     let mut input = Vec2::ZERO;
     if controls.moving_forward(&physical_keys, &logical_keys) {
         input.y += 1.0;
@@ -602,6 +687,23 @@ mod tests {
     }
 
     #[test]
+    fn default_game_mode_is_battle_royale_and_freeze_tag_timeout_compares_points() {
+        assert_eq!(SelectedGameMode::default().0, GameMode::BattleRoyale);
+        assert_eq!(
+            MatchSession::evaluate_freeze_tag_timeout_outcome(7, 4),
+            MatchOutcome::VictoryByScore
+        );
+        assert_eq!(
+            MatchSession::evaluate_freeze_tag_timeout_outcome(3, 6),
+            MatchOutcome::DefeatByScore
+        );
+        assert_eq!(
+            MatchSession::evaluate_freeze_tag_timeout_outcome(5, 5),
+            MatchOutcome::DrawByScore
+        );
+    }
+
+    #[test]
     fn crouch_improves_accuracy_by_thirty_percent_and_lowers_camera() {
         assert!((crouch_spread_multiplier(0.0) - 1.0).abs() < 1e-6);
         assert!((crouch_spread_multiplier(1.0) - 0.70).abs() < 1e-6);
@@ -621,6 +723,7 @@ mod tests {
             max_hp: PLAYER_MAX_HP,
             hit_flash: 0.0,
             boop_invuln_timer: 0.0,
+            frozen: false,
         };
         assert!((player.current_eye_height() - PLAYER_EYE_HEIGHT).abs() < 1e-6);
         assert!((player.current_height() - PLAYER_HEIGHT).abs() < 1e-6);

@@ -28,8 +28,8 @@ use effects::{EffectAssets, update_effects};
 use enemy::{
     apply_orc_color_variations, attach_orc_animations, attach_orc_hitbox_bones,
     attach_orc_weapons, evaluate_match_rules, handle_projectile_enemy_hits,
-    handle_return_to_map_select, handle_start_map_match, setup_enemy_assets, update_enemies,
-    update_orc_projectiles,
+    handle_return_to_map_select, handle_start_map_match, setup_enemy_assets,
+    sync_orc_frozen_visuals, update_enemies, update_orc_projectiles,
 };
 use garden_scenery::{animate_garden, animate_village};
 use hud::{
@@ -45,8 +45,8 @@ use map::{
     MapCatalog, animate_arena_scenery, setup_initial_map_preview, sync_initial_sky_and_fog,
 };
 use player::{
-    GameState, MatchSession, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage,
-    handle_pause_and_shortcuts, player_look, player_move, spawn_player,
+    GameState, MatchSession, ReturnToMapSelectEvent, SelectedGameMode, StartMapMatchEvent,
+    ToastMessage, handle_pause_and_shortcuts, player_look, player_move, spawn_player,
 };
 use texture_mipmaps::generate_loaded_texture_mipmaps;
 use weapon::{
@@ -127,6 +127,7 @@ fn main() {
         .insert_resource(loot_probabilities)
         .insert_resource(sound_engine)
         .init_resource::<LogicalKeyState>()
+        .init_resource::<SelectedGameMode>()
         .init_resource::<MatchSession>()
         .init_resource::<ToastMessage>()
         .init_resource::<ProceduralSceneryCache>()
@@ -172,6 +173,7 @@ fn main() {
                     handle_projectile_enemy_hits,
                     update_enemies,
                     update_orc_projectiles,
+                    sync_orc_frozen_visuals,
                     update_loot_items,
                     evaluate_match_rules,
                     update_effects,

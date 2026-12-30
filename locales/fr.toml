@@ -19,9 +19,16 @@ no = "Non"
 physical = "Physique (standard international W3C/scancodes)"
 logical = "Logique (disposition système)"
 
+[gamemode]
+label = "Mode de jeu :"
+battle_royale = "Battle Royal"
+freeze_tag = "Chat"
+
 [hud]
 timer = "Carte : {map}   |   Chrono : {time}"
 score = "Kills Équipe : {team}  vs  Ennemis : {enemy}   |   Orcs restants : {left} / {total}"
+tag_score = "Points Équipe : {team}  vs  Adversaires : {enemy}   |   Actifs : {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+frozen_banner = "VOUS ÊTES FIGÉ ! Un coéquipier doit vous tirer dessus pour vous réactiver"
 health = "SANTÉ"
 weapon_stats = "Puissance {power}  •  Cadence {rate}  •  Précision {accuracy}{sight}{crouch}"
 sight_active = "  •  RED DOT"
@@ -46,8 +53,10 @@ other = "EXTRÉMITÉ"
 [mapselect]
 title = "MARTHOR — CHOIX DE LA CARTE"
 objective = "Objectif : éliminez tous les Orcs avant la fin du temps imparti !\nSi le temps est dépassé, votre équipe gagne si elle a plus de kills que les ennemis."
+objective_tag = "Mode Chat (2 équipes) : réduisez les PV d'un ennemi à 0 pour le figer en bleu (+1 point et un loot à côté) !\nTirez sur un coéquipier figé pour le réactiver (score inchangé). Gagnez en figeant toute l'équipe adverse ou aux points !"
 launch = "LANCER LA CARTE SÉLECTIONNÉE (ENTRÉE)"
 card_title = "{index}. {name}   [Durée : {duration}  •  {enemies} ennemis]"
+card_title_tag = "{index}. {name}   [Durée : {duration}  •  {team_size} vs {team_size}]"
 card_details = "Environnement : {size}m × {size}m ({obstacles} obstacles)  |  {spawns} points de spawn ennemis  |  Cliquez pour jouer"
 
 [controls]
@@ -57,6 +66,7 @@ summary = "Clavier ({layout}) : {move_keys}  |  Flèches : {arrows}  |  Mode : {
 [pause]
 title = "PAUSE"
 subtitle = "Carte : {map}  |  Temps restant : {time}\nKills Équipe : {team} — Kills Ennemis : {enemy}  |  Orcs restants : {left} / {total}"
+tag_subtitle = "Mode Chat  |  Carte : {map}  |  Temps restant : {time}\nPoints Équipe : {team} — Points Adversaires : {enemy}  |  Actifs : {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
 resume = "REPRENDRE (ENTRÉE)"
 replay = "REJOUER CETTE CARTE (ENTRÉE)"
 change_map = "CHOISIR UNE CARTE (TAB)"
@@ -64,10 +74,17 @@ change_map = "CHOISIR UNE CARTE (TAB)"
 [outcome]
 victory = "VICTOIRE !"
 defeat = "DÉFAITE !"
+draw = "ÉGALITÉ !"
 victory_all_eliminated = "Tous les ennemis de la carte ont été éliminés !"
+victory_all_enemies_frozen = "Toute l'équipe adverse a été figée !"
+defeat_all_allies_frozen = "Toute votre équipe a été figée !"
 victory_by_score = "Temps écoulé — Votre équipe a plus de kills que les ennemis !"
 defeat_by_score = "Temps écoulé — Votre équipe n'a pas plus de kills que les ennemis."
+tag_victory_by_score = "Temps écoulé — Votre équipe gagne aux points !"
+tag_defeat_by_score = "Temps écoulé — L'équipe adverse gagne aux points."
+draw_by_score = "Temps écoulé — Égalité parfaite au score !"
 summary = "{reason}\nCarte : {map}  |  Kills Équipe : {team} — Kills Ennemis : {enemy}  |  Orcs restants : {left} / {total}  |  Durée : {duration}"
+tag_summary = "{reason}\nCarte : {map}  |  Points Équipe : {team} — Points Adversaires : {enemy}  |  Actifs : {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}  |  Durée : {duration}"
 
 [loading]
 title = "CHARGEMENT DES ÉLÉMENTS GRAPHIQUES"
@@ -84,6 +101,11 @@ sound_off = "Son coupé (M pour réactiver)"
 sound_on = "Son activé !"
 config_reloaded = "Config TOML rechargée : {layout} | {video}"
 map_started = "Carte « {map} » — Éliminez les {enemies} Orcs en {duration} !"
+map_started_tag = "Mode Chat sur « {map} » ({team_size} vs {team_size}) — Figez l'équipe adverse en {duration} !"
+enemy_frozen = "Ennemi figé ! (+1 point • Score : {team} - {enemy})"
+ally_unfrozen = "Coéquipier réactivé ! (Score inchangé : {team} - {enemy})"
+player_frozen = "Vous êtes figé ! Attendez qu'un coéquipier vous tire dessus..."
+player_unfrozen = "Réactivé par un coéquipier ! Retour au combat !"
 respawn = "PV à 0 ! Respawn au point d'équipe — Kills : Équipe {team} / Ennemis {enemy}"
 weapon_equipped = "Arme équipée : {weapon}{hint}"
 weapon_ads_hint = "  [Clic Droit : Visée Red Dot]"
@@ -99,15 +121,15 @@ faible = "Faible"
 
 [map.cour_chromatique]
 name = "Cour Chromatique"
-description = "Arène ensoleillée de 64m x 64m avec kiosque central, murs fleuris, arbres en fleurs et ciel de cumulus."
+description = "Arène colorée et ensoleillée de 64m x 64m."
 
 [map.rustik]
 name = "Rustik"
-description = "Bourg fortifié médiéval réaliste de 128m x 128m : place de la statue gothique, donjon nord, marché couvert, maisons à colombages, remparts et tours de guet, sous un ciel d'automne en fin d'après-midi."
+description = "Bourg fortifié médiéval réaliste de 128m x 128m"
 
 [map.pic_du_givre]
 name = "Pic du Givre"
-description = "Station alpine enneigée HD de 144m x 144m cernée de pics rocheux : ciel atmosphérique et halo solaire, textures PBR fines, taillis givrés, herbes enneigées et plaques de neige aléatoires."
+description = "Station alpine enneigée HD de 144m x 144m cernée de pics rocheux"
 
 [weapon.fusil_chromatique]
 name = "Fusil Chromatique"

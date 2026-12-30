@@ -7,8 +7,9 @@ use crate::effects::CHROMA_PALETTE;
 use crate::loader::LoadingTracker;
 use crate::map::MapCatalog;
 use crate::player::{
-    GameState, MatchOutcome, MatchSession, PLAYER_MAX_HP, Player, ReturnToMapSelectEvent,
-    StartMapMatchEvent, ToastMessage, grab_cursor, release_cursor,
+    GameMode, GameState, MatchOutcome, MatchSession, PLAYER_MAX_HP, Player,
+    ReturnToMapSelectEvent, SelectedGameMode, StartMapMatchEvent, ToastMessage, grab_cursor,
+    release_cursor,
 };
 use crate::weapon::{BlasterState, HitZone, WeaponCatalog};
 
@@ -153,11 +154,27 @@ pub struct RedDotSpreadRing;
 pub struct HitFeedbackText;
 
 #[derive(Component)]
+pub struct FrozenBannerText;
+
+#[derive(Component)]
 pub struct DamageFlashOverlay;
 
 // --- Écran de choix de carte au lancement ---
 #[derive(Component)]
 pub struct MapSelectOverlay;
+
+#[derive(Component)]
+pub struct MapSelectObjectiveText;
+
+#[derive(Component)]
+pub struct GameModeSwitchButton {
+    pub mode: GameMode,
+}
+
+#[derive(Component)]
+pub struct GameModeSwitchText {
+    pub mode: GameMode,
+}
 
 #[derive(Component)]
 pub struct MapCardsContainer;
@@ -252,6 +269,7 @@ pub fn setup_hud(
     controls: Res<ResolvedControls>,
     video_cfg: Res<VideoAudioConfig>,
     catalog: Res<MapCatalog>,
+    selected_mode: Res<SelectedGameMode>,
 ) {
     // 0. Voile pastel doux en cas de perte de PV (non violent)
     commands.spawn((
@@ -645,6 +663,19 @@ pub fn setup_hud(
                 TextColor(Color::srgba(1.0, 0.88, 0.24, 0.0)),
                 HitFeedbackText,
             ));
+
+            parent.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    margin: UiRect::bottom(Val::Px(140.0)),
+                    ..default()
+                },
+                Text::new(""),
+                ui_fonts.bold_font(24.0),
+                TextColor(Color::srgba(0.45, 0.90, 1.0, 0.0)),
+                hud_text_shadow(),
+                FrozenBannerText,
+            ));
         });
 
     // 4. Bannière de notification en bas de l'écran
@@ -707,10 +738,78 @@ pub fn setup_hud(
                     TextColor(Color::srgb(1.0, 0.86, 0.28)),
                 ));
 
+                // Switch de mode de jeu : Battle Royal (par défaut) / Chat
+                card.spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    column_gap: Val::Px(12.0),
+                    margin: UiRect::vertical(Val::Px(2.0)),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        Text::new(crate::i18n::t("gamemode.label")),
+                        ui_fonts.bold_font(17.0),
+                        TextColor(Color::srgb(0.86, 0.92, 1.0)),
+                    ));
+
+                    row.spawn((
+                        Node {
+                            flex_direction: FlexDirection::Row,
+                            padding: UiRect::all(Val::Px(4.0)),
+                            column_gap: Val::Px(6.0),
+                            border: UiRect::all(Val::Px(2.0)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgba(0.06, 0.09, 0.18, 0.95)),
+                        BorderColor(Color::srgba(0.32, 0.82, 0.96, 0.70)),
+                        BorderRadius::all(Val::Px(99.0)),
+                    ))
+                    .with_children(|track| {
+                        for mode in [GameMode::BattleRoyale, GameMode::FreezeTag] {
+                            let active = selected_mode.0 == mode;
+                            let bg = if active {
+                                Color::srgb(0.24, 0.84, 0.96)
+                            } else {
+                                Color::NONE
+                            };
+                            let text_col = if active {
+                                Color::srgb(0.06, 0.10, 0.18)
+                            } else {
+                                Color::srgb(0.82, 0.90, 0.98)
+                            };
+                            track
+                                .spawn((
+                                    Button,
+                                    Node {
+                                        padding: UiRect::axes(Val::Px(20.0), Val::Px(8.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(bg),
+                                    BorderRadius::all(Val::Px(99.0)),
+                                    GameModeSwitchButton { mode },
+                                ))
+                                .with_children(|btn| {
+                                    btn.spawn((
+                                        Text::new(mode.display_name()),
+                                        ui_fonts.bold_font(16.5),
+                                        TextColor(text_col),
+                                        GameModeSwitchText { mode },
+                                    ));
+                                });
+                        }
+                    });
+                });
+
                 card.spawn((
-                    Text::new(crate::i18n::t("mapselect.objective")),
-                    ui_fonts.font(17.5),
+                    Text::new(crate::i18n::t(match selected_mode.0 {
+                        GameMode::BattleRoyale => "mapselect.objective",
+                        GameMode::FreezeTag => "mapselect.objective_tag",
+                    })),
+                    ui_fonts.font(17.0),
                     TextColor(Color::srgb(0.72, 0.95, 0.99)),
+                    MapSelectObjectiveText,
                 ));
 
                 // Liste interactive des cartes disponibles dans `maps/*.toml`
@@ -725,7 +824,7 @@ pub fn setup_hud(
                     MapCardsContainer,
                 ))
                 .with_children(|list| {
-                    spawn_map_card_children(list, &catalog, &ui_fonts);
+                    spawn_map_card_children(list, &catalog, selected_mode.0, &ui_fonts);
                 });
 
                 // Bouton principal de lancement
@@ -999,6 +1098,7 @@ pub fn setup_hud(
 fn spawn_map_card_children(
     parent: &mut ChildSpawnerCommands,
     catalog: &MapCatalog,
+    mode: GameMode,
     ui_fonts: &UiFonts,
 ) {
     for (idx, map) in catalog.maps.iter().enumerate() {
@@ -1013,6 +1113,29 @@ fn spawn_map_card_children(
             Color::srgb(1.0, 0.86, 0.28)
         } else {
             Color::srgb(0.32, 0.72, 0.90)
+        };
+        let card_title = match mode {
+            GameMode::BattleRoyale => crate::i18n::tf(
+                "mapselect.card_title",
+                &[
+                    ("index", &(idx + 1).to_string()),
+                    ("name", &map.display_name()),
+                    ("duration", &map.formatted_duration()),
+                    ("enemies", &map.enemy_count.to_string()),
+                ],
+            ),
+            GameMode::FreezeTag => {
+                let team_size = ((map.enemy_count + 1) / 2).max(1);
+                crate::i18n::tf(
+                    "mapselect.card_title_tag",
+                    &[
+                        ("index", &(idx + 1).to_string()),
+                        ("name", &map.display_name()),
+                        ("duration", &map.formatted_duration()),
+                        ("team_size", &team_size.to_string()),
+                    ],
+                )
+            }
         };
 
         parent
@@ -1033,15 +1156,7 @@ fn spawn_map_card_children(
             ))
             .with_children(|item| {
                 item.spawn((
-                    Text::new(crate::i18n::tf(
-                        "mapselect.card_title",
-                        &[
-                            ("index", &(idx + 1).to_string()),
-                            ("name", &map.display_name()),
-                            ("duration", &map.formatted_duration()),
-                            ("enemies", &map.enemy_count.to_string()),
-                        ],
-                    )),
+                    Text::new(card_title),
                     ui_fonts.bold_font(22.0),
                     TextColor(Color::srgb(1.0, 0.95, 0.72)),
                 ));
@@ -1073,30 +1188,97 @@ pub fn handle_hud_buttons(
     state: Res<State<GameState>>,
     mut next_state: ResMut<NextState<GameState>>,
     mut catalog: ResMut<MapCatalog>,
+    mut selected_mode: ResMut<SelectedGameMode>,
     session: Res<MatchSession>,
     mut start_events: EventWriter<StartMapMatchEvent>,
     mut return_events: EventWriter<ReturnToMapSelectEvent>,
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
+    mut mode_buttons: Query<
+        (&Interaction, &GameModeSwitchButton, &mut BackgroundColor),
+        (
+            Without<MapCardButton>,
+            Without<LaunchMapButton>,
+            Without<PrimaryActionButton>,
+            Without<ChangeMapButton>,
+        ),
+    >,
+    mut mode_texts: Query<(&GameModeSwitchText, &mut TextColor)>,
     mut map_cards: Query<
         (&Interaction, &MapCardButton, &mut BackgroundColor, &mut BorderColor),
-        (Without<LaunchMapButton>, Without<PrimaryActionButton>, Without<ChangeMapButton>),
+        (
+            Without<GameModeSwitchButton>,
+            Without<LaunchMapButton>,
+            Without<PrimaryActionButton>,
+            Without<ChangeMapButton>,
+        ),
     >,
     mut launch_btn: Query<
         (&Interaction, &mut BackgroundColor),
-        (With<LaunchMapButton>, Without<MapCardButton>, Without<PrimaryActionButton>, Without<ChangeMapButton>),
+        (
+            With<LaunchMapButton>,
+            Without<GameModeSwitchButton>,
+            Without<MapCardButton>,
+            Without<PrimaryActionButton>,
+            Without<ChangeMapButton>,
+        ),
     >,
     mut primary_btn: Query<
         (&Interaction, &mut BackgroundColor),
-        (With<PrimaryActionButton>, Without<MapCardButton>, Without<LaunchMapButton>, Without<ChangeMapButton>),
+        (
+            With<PrimaryActionButton>,
+            Without<GameModeSwitchButton>,
+            Without<MapCardButton>,
+            Without<LaunchMapButton>,
+            Without<ChangeMapButton>,
+        ),
     >,
     mut change_map_btn: Query<
         (&Interaction, &mut BackgroundColor),
-        (With<ChangeMapButton>, Without<MapCardButton>, Without<LaunchMapButton>, Without<PrimaryActionButton>),
+        (
+            With<ChangeMapButton>,
+            Without<GameModeSwitchButton>,
+            Without<MapCardButton>,
+            Without<LaunchMapButton>,
+            Without<PrimaryActionButton>,
+        ),
     >,
 ) {
     let current_state = *state.get();
 
     if current_state == GameState::MapSelect {
+        let mut clicked_mode: Option<GameMode> = None;
+        for (interaction, switch_btn, _) in &mode_buttons {
+            if *interaction == Interaction::Pressed {
+                clicked_mode = Some(switch_btn.mode);
+            }
+        }
+        if let Some(new_mode) = clicked_mode
+            && selected_mode.0 != new_mode
+        {
+            selected_mode.0 = new_mode;
+        }
+
+        for (interaction, switch_btn, mut bg) in &mut mode_buttons {
+            let active = selected_mode.0 == switch_btn.mode;
+            *bg = BackgroundColor(if active {
+                match switch_btn.mode {
+                    GameMode::BattleRoyale => Color::srgb(0.24, 0.84, 0.96),
+                    GameMode::FreezeTag => Color::srgb(0.32, 0.72, 1.0),
+                }
+            } else if *interaction == Interaction::Hovered {
+                Color::srgba(0.26, 0.40, 0.62, 0.75)
+            } else {
+                Color::NONE
+            });
+        }
+        for (switch_text, mut color) in &mut mode_texts {
+            color.0 = if selected_mode.0 == switch_text.mode {
+                Color::srgb(0.06, 0.10, 0.18)
+            } else {
+                Color::srgb(0.82, 0.90, 0.98)
+            };
+        }
+
         let mut clicked_map: Option<usize> = None;
         for (interaction, card, mut bg, mut border) in &mut map_cards {
             let is_selected = card.map_index == catalog.selected_index;
@@ -1246,6 +1428,7 @@ pub fn update_hud_gameplay(
         Query<&mut Text, With<HudStatusText>>,
         Query<&mut Text, With<ToastText>>,
         Query<(&mut Text, &mut TextColor), With<HitFeedbackText>>,
+        Query<(&mut Text, &mut TextColor), With<FrozenBannerText>>,
     )>,
     mut bars_set: ParamSet<(
         Query<(&mut Node, &mut BackgroundColor, &mut BorderColor), With<CrosshairDot>>,
@@ -1256,15 +1439,34 @@ pub fn update_hud_gameplay(
     let dt = time.delta_secs();
     let current_state = *state.get();
 
-    let hit_flash = player_q.single().map(|p| p.hit_flash).unwrap_or(0.0);
+    let (hit_flash, player_frozen) = player_q
+        .single()
+        .map(|p| (p.hit_flash, p.frozen))
+        .unwrap_or((0.0, false));
 
     if let Ok(mut flash_bg) = bars_set.p2().single_mut() {
-        let alpha = if current_state == GameState::Playing {
-            hit_flash * 0.28
+        if current_state == GameState::Playing && player_frozen {
+            let pulse = 0.24 + 0.06 * (time.elapsed_secs() * 3.0).sin();
+            *flash_bg = BackgroundColor(Color::srgba(0.20, 0.66, 1.0, pulse));
         } else {
-            0.0
-        };
-        *flash_bg = BackgroundColor(Color::srgba(1.0, 0.34, 0.60, alpha));
+            let alpha = if current_state == GameState::Playing {
+                hit_flash * 0.28
+            } else {
+                0.0
+            };
+            *flash_bg = BackgroundColor(Color::srgba(1.0, 0.34, 0.60, alpha));
+        }
+    }
+
+    if let Ok((mut banner_text, mut banner_col)) = text_set.p5().single_mut() {
+        if current_state == GameState::Playing && player_frozen {
+            set_text(&mut banner_text, crate::i18n::t("hud.frozen_banner"));
+            let pulse = 0.80 + 0.20 * (time.elapsed_secs() * 4.5).sin().abs();
+            banner_col.0 = Color::srgba(0.55, 0.92, 1.0, pulse);
+        } else if !banner_text.is_empty() {
+            banner_text.clear();
+            banner_col.0 = Color::NONE;
+        }
     }
 
     if let Ok((mut text, mut color)) = text_set.p0().single_mut() {
@@ -1282,15 +1484,29 @@ pub fn update_hud_gameplay(
     }
 
     if let Ok(mut text) = text_set.p1().single_mut() {
-        **text = crate::i18n::tf(
-            "hud.score",
-            &[
-                ("team", &session.team_kills.to_string()),
-                ("enemy", &session.enemy_kills.to_string()),
-                ("left", &session.enemies_remaining.to_string()),
-                ("total", &session.total_enemies.to_string()),
-            ],
-        );
+        let value = match session.game_mode {
+            GameMode::BattleRoyale => crate::i18n::tf(
+                "hud.score",
+                &[
+                    ("team", &session.team_kills.to_string()),
+                    ("enemy", &session.enemy_kills.to_string()),
+                    ("left", &session.enemies_remaining.to_string()),
+                    ("total", &session.total_enemies.to_string()),
+                ],
+            ),
+            GameMode::FreezeTag => crate::i18n::tf(
+                "hud.tag_score",
+                &[
+                    ("team", &session.team_kills.to_string()),
+                    ("enemy", &session.enemy_kills.to_string()),
+                    ("allies_active", &session.allies_active.to_string()),
+                    ("allies_total", &session.allies_total.to_string()),
+                    ("enemies_active", &session.enemies_remaining.to_string()),
+                    ("enemies_total", &session.total_enemies.to_string()),
+                ],
+            ),
+        };
+        set_text(&mut text, value);
     }
 
     if let Ok(mut text) = text_set.p2().single_mut() {
@@ -1784,6 +2000,7 @@ pub fn update_hud_overlays(
     ui_fonts: Res<UiFonts>,
     state: Res<State<GameState>>,
     catalog: Res<MapCatalog>,
+    selected_mode: Res<SelectedGameMode>,
     session: Res<MatchSession>,
     controls: Res<ResolvedControls>,
     video_cfg: Res<VideoAudioConfig>,
@@ -1794,6 +2011,7 @@ pub fn update_hud_overlays(
         Query<&mut Text, With<OverlaySubtitleText>>,
         Query<&mut Text, With<PrimaryActionButtonText>>,
         Query<&mut Text, With<MapSelectFooterText>>,
+        Query<&mut Text, With<MapSelectObjectiveText>>,
     )>,
     mut vis_set: ParamSet<(
         Query<&mut Visibility, With<MapSelectOverlay>>,
@@ -1803,7 +2021,7 @@ pub fn update_hud_overlays(
 ) {
     let current_state = *state.get();
 
-    if catalog.is_changed() {
+    if catalog.is_changed() || selected_mode.is_changed() {
         if let Ok((container, children)) = cards_container_q.single() {
             if let Some(children) = children {
                 for child in children.iter() {
@@ -1811,8 +2029,17 @@ pub fn update_hud_overlays(
                 }
             }
             commands.entity(container).with_children(|list| {
-                spawn_map_card_children(list, &catalog, &ui_fonts);
+                spawn_map_card_children(list, &catalog, selected_mode.0, &ui_fonts);
             });
+        }
+        if let Ok(mut obj_text) = text_set.p5().single_mut() {
+            set_text(
+                &mut obj_text,
+                crate::i18n::t(match selected_mode.0 {
+                    GameMode::BattleRoyale => "mapselect.objective",
+                    GameMode::FreezeTag => "mapselect.objective_tag",
+                }),
+            );
         }
     }
 
@@ -1846,17 +2073,32 @@ pub fn update_hud_overlays(
                     color.0 = Color::srgb(1.0, 0.85, 0.28);
                 }
                 if let Ok(mut sub) = text_set.p2().single_mut() {
-                    **sub = crate::i18n::tf(
-                        "pause.subtitle",
-                        &[
-                            ("map", &session.map_name),
-                            ("time", &session.format_time_remaining()),
-                            ("team", &session.team_kills.to_string()),
-                            ("enemy", &session.enemy_kills.to_string()),
-                            ("left", &session.enemies_remaining.to_string()),
-                            ("total", &session.total_enemies.to_string()),
-                        ],
-                    );
+                    **sub = match session.game_mode {
+                        GameMode::BattleRoyale => crate::i18n::tf(
+                            "pause.subtitle",
+                            &[
+                                ("map", &session.map_name),
+                                ("time", &session.format_time_remaining()),
+                                ("team", &session.team_kills.to_string()),
+                                ("enemy", &session.enemy_kills.to_string()),
+                                ("left", &session.enemies_remaining.to_string()),
+                                ("total", &session.total_enemies.to_string()),
+                            ],
+                        ),
+                        GameMode::FreezeTag => crate::i18n::tf(
+                            "pause.tag_subtitle",
+                            &[
+                                ("map", &session.map_name),
+                                ("time", &session.format_time_remaining()),
+                                ("team", &session.team_kills.to_string()),
+                                ("enemy", &session.enemy_kills.to_string()),
+                                ("allies_active", &session.allies_active.to_string()),
+                                ("allies_total", &session.allies_total.to_string()),
+                                ("enemies_active", &session.enemies_remaining.to_string()),
+                                ("enemies_total", &session.total_enemies.to_string()),
+                            ],
+                        ),
+                    };
                 }
                 if let Ok(mut btn) = text_set.p3().single_mut() {
                     **btn = crate::i18n::t("pause.resume");
@@ -1866,25 +2108,42 @@ pub fn update_hud_overlays(
                 let outcome = session.outcome.unwrap_or(MatchOutcome::DefeatByScore);
                 if let Ok((mut title, mut color)) = text_set.p1().single_mut() {
                     **title = outcome.headline();
-                    color.0 = if outcome.is_victory() {
-                        Color::srgb(0.36, 0.98, 0.64)
-                    } else {
-                        Color::srgb(1.0, 0.46, 0.68)
+                    color.0 = match outcome {
+                        MatchOutcome::DrawByScore => Color::srgb(1.0, 0.86, 0.28),
+                        _ if outcome.is_victory() => Color::srgb(0.36, 0.98, 0.64),
+                        _ => Color::srgb(1.0, 0.46, 0.68),
                     };
                 }
                 if let Ok(mut sub) = text_set.p2().single_mut() {
-                    **sub = crate::i18n::tf(
-                        "outcome.summary",
-                        &[
-                            ("reason", &outcome.reason_text()),
-                            ("map", &session.map_name),
-                            ("team", &session.team_kills.to_string()),
-                            ("enemy", &session.enemy_kills.to_string()),
-                            ("left", &session.enemies_remaining.to_string()),
-                            ("total", &session.total_enemies.to_string()),
-                            ("duration", &session.format_time_elapsed()),
-                        ],
-                    );
+                    let reason = outcome.reason_text(session.game_mode);
+                    **sub = match session.game_mode {
+                        GameMode::BattleRoyale => crate::i18n::tf(
+                            "outcome.summary",
+                            &[
+                                ("reason", &reason),
+                                ("map", &session.map_name),
+                                ("team", &session.team_kills.to_string()),
+                                ("enemy", &session.enemy_kills.to_string()),
+                                ("left", &session.enemies_remaining.to_string()),
+                                ("total", &session.total_enemies.to_string()),
+                                ("duration", &session.format_time_elapsed()),
+                            ],
+                        ),
+                        GameMode::FreezeTag => crate::i18n::tf(
+                            "outcome.tag_summary",
+                            &[
+                                ("reason", &reason),
+                                ("map", &session.map_name),
+                                ("team", &session.team_kills.to_string()),
+                                ("enemy", &session.enemy_kills.to_string()),
+                                ("allies_active", &session.allies_active.to_string()),
+                                ("allies_total", &session.allies_total.to_string()),
+                                ("enemies_active", &session.enemies_remaining.to_string()),
+                                ("enemies_total", &session.total_enemies.to_string()),
+                                ("duration", &session.format_time_elapsed()),
+                            ],
+                        ),
+                    };
                 }
                 if let Ok(mut btn) = text_set.p3().single_mut() {
                     **btn = crate::i18n::t("pause.replay");

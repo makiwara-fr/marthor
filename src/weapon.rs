@@ -1302,7 +1302,8 @@ pub fn handle_weapon_fire_and_reload(
     };
 
     let dt = time.delta_secs();
-    let is_playing = *state.get() == GameState::Playing;
+    let player_frozen = player_q.single().map(|p| p.frozen).unwrap_or(false);
+    let is_playing = *state.get() == GameState::Playing && !player_frozen;
     let def = catalog.get(blaster.weapon_index).clone();
 
     // Progression de l'animation d'équipement

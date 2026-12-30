@@ -190,6 +190,44 @@ impl LootDropProbabilities {
 
         None
     }
+
+    /// Comme `roll_drop`, mais garantit l'apparition d'un loot tant qu'au moins une probabilité
+    /// est strictement positive (utilisé en mode « Chat » lorsqu'un ennemi est figé).
+    /// Conserve le ratio configuré entre health pack et armes disponibles.
+    pub fn roll_guaranteed_drop(
+        &self,
+        rng: &mut impl Rng,
+        available_weapons: usize,
+        unavailable_weapons: &[usize],
+    ) -> Option<LootDropKind> {
+        let (p_health, p_weapon) =
+            self.adjusted_probabilities(available_weapons, unavailable_weapons);
+        let total = p_health + p_weapon;
+        if total <= 0.0 {
+            return None;
+        }
+
+        let roll: f32 = rng.gen_range(0.0..total);
+        if roll < p_health {
+            return Some(LootDropKind::HealthPack {
+                amount: self.health_restore_amount.max(1),
+            });
+        }
+
+        let candidates: Vec<usize> = (1..available_weapons)
+            .filter(|idx| !unavailable_weapons.contains(idx))
+            .collect();
+        if !candidates.is_empty() {
+            let chosen_weapon = candidates[rng.gen_range(0..candidates.len())];
+            Some(LootDropKind::Weapon {
+                weapon_index: chosen_weapon,
+            })
+        } else {
+            Some(LootDropKind::HealthPack {
+                amount: self.health_restore_amount.max(1),
+            })
+        }
+    }
 }
 
 /// Maillages et matériaux partagés pour les items ramassables dans l'arène.
@@ -272,10 +310,58 @@ pub fn try_spawn_enemy_loot(
     let mut rng = rand::thread_rng();
     let kind =
         probabilities.roll_drop(&mut rng, weapon_catalog.weapons.len(), unavailable_weapons)?;
+    spawn_loot_item_entity(
+        commands,
+        loot_assets,
+        weapon_catalog,
+        asset_server,
+        kind,
+        ground_position,
+        rng.gen_range(0.0..std::f32::consts::TAU),
+    );
+    Some(kind)
+}
 
+/// Fait apparaître un item garanti à côté d'un ennemi figé en mode « Chat »,
+/// en respectant le ratio configuré et les armes déjà disponibles.
+pub fn spawn_guaranteed_enemy_loot(
+    commands: &mut Commands,
+    probabilities: &LootDropProbabilities,
+    loot_assets: &LootAssets,
+    weapon_catalog: &WeaponCatalog,
+    asset_server: &AssetServer,
+    unavailable_weapons: &[usize],
+    ground_position: Vec3,
+) -> Option<LootDropKind> {
+    let mut rng = rand::thread_rng();
+    let kind = probabilities.roll_guaranteed_drop(
+        &mut rng,
+        weapon_catalog.weapons.len(),
+        unavailable_weapons,
+    )?;
+    spawn_loot_item_entity(
+        commands,
+        loot_assets,
+        weapon_catalog,
+        asset_server,
+        kind,
+        ground_position,
+        rng.gen_range(0.0..std::f32::consts::TAU),
+    );
+    Some(kind)
+}
+
+fn spawn_loot_item_entity(
+    commands: &mut Commands,
+    loot_assets: &LootAssets,
+    weapon_catalog: &WeaponCatalog,
+    asset_server: &AssetServer,
+    kind: LootDropKind,
+    ground_position: Vec3,
+    phase: f32,
+) {
     let base_y = ground_position.y.max(0.0) + 0.78;
     let spawn_pos = Vec3::new(ground_position.x, base_y, ground_position.z);
-    let phase = rng.gen_range(0.0..std::f32::consts::TAU);
 
     match kind {
         LootDropKind::HealthPack { .. } => {
@@ -371,8 +457,6 @@ pub fn try_spawn_enemy_loot(
                 });
         }
     }
-
-    Some(kind)
 }
 
 /// Anime les items au sol (flottement, rotation, disparition en fin de vie)

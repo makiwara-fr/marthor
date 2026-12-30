@@ -11,11 +11,15 @@ use crate::effects::{
     spawn_paint_burst, spawn_paint_splatter,
 };
 use crate::loader::{BuildMapMatchEvent, LoadingTracker, PreloadedWeaponAssets};
-use crate::loot::{LootAssets, LootDropKind, LootDropProbabilities, LootItem, try_spawn_enemy_loot};
+use crate::loot::{
+    LootAssets, LootDropKind, LootDropProbabilities, LootItem, spawn_guaranteed_enemy_loot,
+    try_spawn_enemy_loot,
+};
 use crate::map::{ArenaMap, MapCatalog, MapEntity, SunLight, spawn_map_environment};
 use crate::player::{
-    GameState, MatchOutcome, MatchSession, PLAYER_EYE_HEIGHT, PLAYER_MAX_HP, PLAYER_RADIUS, Player,
-    PlayerCamera, ReturnToMapSelectEvent, ToastMessage, release_cursor,
+    GameMode, GameState, MatchOutcome, MatchSession, PLAYER_EYE_HEIGHT, PLAYER_MAX_HP,
+    PLAYER_RADIUS, Player, PlayerCamera, ReturnToMapSelectEvent, SelectedGameMode, Team,
+    ToastMessage, release_cursor,
 };
 use crate::weapon::{BlasterState, ChromaProjectile, HitZone, WeaponCatalog};
 
@@ -89,6 +93,9 @@ impl EnemyAssets {
 
 #[derive(Component)]
 pub struct EnemyOrc {
+    pub team: Team,
+    pub frozen: bool,
+    pub unfreeze_grace: f32,
     pub gender: OrcGender,
     pub outfit: OrcOutfit,
     pub color_variant: usize,
@@ -113,6 +120,16 @@ pub struct EnemyOrc {
 #[derive(Component)]
 pub struct EnemyHealthOrb {
     pub material: Handle<StandardMaterial>,
+}
+
+/// Conserve les matériaux normal et « figé bleuté » d'une maille d'Orc afin de basculer
+/// instantanément son apparence en mode « Chat » lorsqu'il est figé ou réactivé.
+#[derive(Component)]
+pub struct OrcFreezeMaterial {
+    pub orc_entity: Entity,
+    pub normal: Handle<StandardMaterial>,
+    pub frozen: Handle<StandardMaterial>,
+    pub applied_frozen: bool,
 }
 
 #[derive(Component)]
@@ -185,9 +202,11 @@ pub struct OrcMuzzleAnchor {
     pub orc_entity: Entity,
 }
 
-/// Projectile coloré tiré par le fusil d'un Orc vers le joueur.
+/// Projectile coloré tiré par le fusil d'un Orc (ennemi ou allié IA en mode « Chat »).
 #[derive(Component)]
 pub struct OrcProjectile {
+    pub team: Team,
+    pub shooter: Entity,
     pub velocity: Vec3,
     pub age: f32,
     pub max_lifetime: f32,
@@ -277,6 +296,7 @@ pub fn handle_start_map_match(
     mut build_events: EventReader<BuildMapMatchEvent>,
     mut loading: ResMut<LoadingTracker>,
     mut catalog: ResMut<MapCatalog>,
+    selected_mode: Option<Res<SelectedGameMode>>,
     (mut session, mut blaster, weapon_catalog, preloaded_weapons): (
         ResMut<MatchSession>,
         Option<ResMut<BlasterState>>,
@@ -362,6 +382,7 @@ pub fn handle_start_map_match(
         player.grounded = true;
         player.is_crouching = false;
         player.crouch_blend = 0.0;
+        player.frozen = false;
         tf.translation = new_arena.team_spawn_pos;
         tf.rotation = Quat::from_rotation_y(new_arena.team_spawn_yaw);
     }
@@ -374,15 +395,70 @@ pub fn handle_start_map_match(
         b.reset_inventory_to_starter(&weapon_catalog);
     }
 
-    // 4. Répartition aléatoire des ennemis de la carte sur ses points de respawn définis
+    // 4. Répartition des combattants selon le mode de jeu sélectionné
+    let game_mode = selected_mode.map(|m| m.0).unwrap_or_default();
     let mut rng = rand::thread_rng();
-    let chosen_spawns = map_def.choose_random_enemy_spawns(&mut rng);
+    let mut chosen_spawns = map_def.choose_random_enemy_spawns(&mut rng);
     let outfit_cycle_offset: usize = rng.gen_range(0..3);
 
-    for (i, raw_pos) in chosen_spawns.iter().enumerate() {
-        let pos = new_arena.resolve_horizontal_circle(*raw_pos, ENEMY_RADIUS, 0.0, ENEMY_HEIGHT);
+    let (spawn_plan, allies_total, enemies_total): (Vec<(Team, Vec3)>, usize, usize) =
+        match game_mode {
+            GameMode::BattleRoyale => {
+                let count = chosen_spawns.len();
+                let plan = chosen_spawns
+                    .into_iter()
+                    .map(|p| (Team::EnemyTeam, p))
+                    .collect();
+                (plan, 1, count)
+            }
+            GameMode::FreezeTag => {
+                // Deux équipes équilibrées : joueur + IA alliées vs IA adverses
+                let total_participants = (chosen_spawns.len() + 1).max(2);
+                let team_size = total_participants / 2;
+                let ally_ai_count = team_size.saturating_sub(1);
+                let enemy_ai_count = team_size;
 
-        let orb_color = Color::srgb(0.28, 0.96, 0.56);
+                // Les adversaires apparaissent sur les spawns les plus éloignés du joueur
+                chosen_spawns.sort_by(|a, b| {
+                    let da = a.distance_squared(new_arena.team_spawn_pos);
+                    let db = b.distance_squared(new_arena.team_spawn_pos);
+                    db.partial_cmp(&da).unwrap_or(std::cmp::Ordering::Equal)
+                });
+
+                let mut plan = Vec::with_capacity(ally_ai_count + enemy_ai_count);
+                for raw_pos in chosen_spawns.into_iter().take(enemy_ai_count) {
+                    plan.push((Team::EnemyTeam, raw_pos));
+                }
+
+                // Les IA alliées apparaissent en formation autour du point de spawn d'équipe
+                let forward_yaw = new_arena.team_spawn_yaw;
+                let base_forward = Vec3::new(-forward_yaw.sin(), 0.0, -forward_yaw.cos());
+                let base_right = Vec3::new(forward_yaw.cos(), 0.0, -forward_yaw.sin());
+                for idx in 0..ally_ai_count {
+                    let frac = if ally_ai_count <= 1 {
+                        0.0
+                    } else {
+                        (idx as f32 / (ally_ai_count - 1) as f32) * 2.0 - 1.0
+                    };
+                    let lateral = frac * (2.6 + (idx % 3) as f32 * 1.4);
+                    let depth = 2.4 + (idx / 3) as f32 * 2.2;
+                    let raw_ally =
+                        new_arena.team_spawn_pos + base_right * lateral + base_forward * depth;
+                    plan.push((Team::PlayerTeam, raw_ally));
+                }
+
+                (plan, team_size, enemy_ai_count)
+            }
+        };
+
+    for (i, (team, raw_pos)) in spawn_plan.into_iter().enumerate() {
+        let pos = new_arena.resolve_horizontal_circle(raw_pos, ENEMY_RADIUS, 0.0, ENEMY_HEIGHT);
+
+        let orb_color = match (game_mode, team) {
+            (GameMode::FreezeTag, Team::PlayerTeam) => Color::srgb(0.22, 0.96, 0.52),
+            (GameMode::FreezeTag, Team::EnemyTeam) => Color::srgb(1.0, 0.28, 0.24),
+            (GameMode::BattleRoyale, _) => Color::srgb(0.28, 0.96, 0.56),
+        };
         let lin = orb_color.to_linear();
         let orb_mat = materials.add(StandardMaterial {
             base_color: orb_color,
@@ -410,10 +486,13 @@ pub fn handle_start_map_match(
             OrcGender::Female => assets.female_scene.clone(),
         };
 
-        // Oriente initialement l'Orc vers le centre / le point de spawn joueur
-        let to_team = (new_arena.team_spawn_pos - pos).with_y(0.0).normalize_or_zero();
-        let init_rot = if to_team.length_squared() > 0.01 {
-            Transform::default().looking_to(to_team, Vec3::Y).rotation
+        let look_target = match team {
+            Team::EnemyTeam => new_arena.team_spawn_pos,
+            Team::PlayerTeam => Vec3::ZERO,
+        };
+        let to_target = (look_target - pos).with_y(0.0).normalize_or_zero();
+        let init_rot = if to_target.length_squared() > 0.01 {
+            Transform::default().looking_to(to_target, Vec3::Y).rotation
         } else {
             Quat::IDENTITY
         };
@@ -425,6 +504,9 @@ pub fn handle_start_map_match(
                     .with_scale(Vec3::splat(0.05)),
                 Visibility::default(),
                 EnemyOrc {
+                    team,
+                    frozen: false,
+                    unfreeze_grace: 0.0,
                     gender,
                     outfit,
                     color_variant,
@@ -432,7 +514,7 @@ pub fn handle_start_map_match(
                     fast_runner,
                     home_pos: pos,
                     patrol_phase: rng.gen_range(0.0..std::f32::consts::TAU),
-                    alerted: false,
+                    alerted: game_mode == GameMode::FreezeTag,
                     hp: ENEMY_MAX_HP,
                     max_hp: ENEMY_MAX_HP,
                     speed,
@@ -465,14 +547,17 @@ pub fn handle_start_map_match(
         spawn_arrival_sparkles(&mut commands, &effect_assets, pos + Vec3::Y * 0.4);
     }
 
-    // 5. Initialisation de la session de jeu (chrono + compteurs de kills)
+    // 5. Initialisation de la session de jeu (chrono + compteurs)
     *session = MatchSession {
+        game_mode,
         map_index: map_idx,
         map_name: map_def.display_name(),
         duration_secs: map_def.duration_secs,
         time_remaining: map_def.duration_secs,
-        total_enemies: chosen_spawns.len(),
-        enemies_remaining: chosen_spawns.len(),
+        total_enemies: enemies_total,
+        enemies_remaining: enemies_total,
+        allies_total,
+        allies_active: allies_total,
         team_kills: 0,
         enemy_kills: 0,
         score: 0,
@@ -488,14 +573,24 @@ pub fn handle_start_map_match(
 
     commands.insert_resource(new_arena);
 
-    let toast_msg = crate::i18n::tf(
-        "toast.map_started",
-        &[
-            ("map", &map_def.display_name()),
-            ("enemies", &chosen_spawns.len().to_string()),
-            ("duration", &map_def.formatted_duration()),
-        ],
-    );
+    let toast_msg = match game_mode {
+        GameMode::BattleRoyale => crate::i18n::tf(
+            "toast.map_started",
+            &[
+                ("map", &map_def.display_name()),
+                ("enemies", &enemies_total.to_string()),
+                ("duration", &map_def.formatted_duration()),
+            ],
+        ),
+        GameMode::FreezeTag => crate::i18n::tf(
+            "toast.map_started_tag",
+            &[
+                ("map", &map_def.display_name()),
+                ("team_size", &allies_total.to_string()),
+                ("duration", &map_def.formatted_duration()),
+            ],
+        ),
+    };
     loading.register_built_map_assets(tracked_handles, mipmap_images, Some((toast_msg, 3.2)));
 }
 
@@ -539,34 +634,85 @@ pub fn handle_return_to_map_select(
 }
 
 /// Vérifie les conditions de victoire / fin de partie :
-/// 1) Victoire immédiate lorsque tous les ennemis de la carte sont éliminés.
-/// 2) Arrêt lorsque le temps est dépassé : victoire si `team_kills > enemy_kills`, sinon défaite.
+/// - En Battle Royal : victoire immédiate lorsque tous les ennemis sont éliminés, ou au temps.
+/// - En mode « Chat » : arrêt si toute une équipe est figée, ou au temps (l'équipe avec le plus de points gagne).
 pub fn evaluate_match_rules(
     state: Res<State<GameState>>,
     mut next_state: ResMut<NextState<GameState>>,
     time: Res<Time>,
     mut session: ResMut<MatchSession>,
     sound: Res<SoundEngine>,
+    player_q: Query<&Player>,
+    orcs_q: Query<&EnemyOrc>,
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
 ) {
     if *state.get() != GameState::Playing {
         return;
     }
 
-    if session.total_enemies > 0 && session.enemies_remaining == 0 {
-        session.outcome = Some(MatchOutcome::VictoryAllEliminated);
-        sound.play(SoundEffect::WaveFanfare);
-        if let Ok(mut window) = windows.single_mut() {
-            release_cursor(&mut window);
+    match session.game_mode {
+        GameMode::BattleRoyale => {
+            if session.total_enemies > 0 && session.enemies_remaining == 0 {
+                session.outcome = Some(MatchOutcome::VictoryAllEliminated);
+                sound.play(SoundEffect::WaveFanfare);
+                if let Ok(mut window) = windows.single_mut() {
+                    release_cursor(&mut window);
+                }
+                next_state.set(GameState::MatchEnded);
+                return;
+            }
         }
-        next_state.set(GameState::MatchEnded);
-        return;
+        GameMode::FreezeTag => {
+            let player_active = player_q
+                .single()
+                .map(|p| usize::from(!p.frozen))
+                .unwrap_or(0);
+            let mut allies_active = player_active;
+            let mut enemies_active = 0usize;
+            for orc in &orcs_q {
+                if !orc.frozen {
+                    match orc.team {
+                        Team::PlayerTeam => allies_active += 1,
+                        Team::EnemyTeam => enemies_active += 1,
+                    }
+                }
+            }
+            session.allies_active = allies_active;
+            session.enemies_remaining = enemies_active;
+
+            if session.total_enemies > 0 && session.enemies_remaining == 0 {
+                session.outcome = Some(MatchOutcome::VictoryAllEnemiesFrozen);
+                sound.play(SoundEffect::WaveFanfare);
+                if let Ok(mut window) = windows.single_mut() {
+                    release_cursor(&mut window);
+                }
+                next_state.set(GameState::MatchEnded);
+                return;
+            }
+
+            if session.allies_total > 0 && session.allies_active == 0 {
+                session.outcome = Some(MatchOutcome::DefeatAllAlliesFrozen);
+                sound.play(SoundEffect::GameOverChime);
+                if let Ok(mut window) = windows.single_mut() {
+                    release_cursor(&mut window);
+                }
+                next_state.set(GameState::MatchEnded);
+                return;
+            }
+        }
     }
 
     session.time_remaining = (session.time_remaining - time.delta_secs()).max(0.0);
     if session.time_remaining <= 0.0 {
-        let outcome =
-            MatchSession::evaluate_timeout_outcome(session.team_kills, session.enemy_kills);
+        let outcome = match session.game_mode {
+            GameMode::BattleRoyale => {
+                MatchSession::evaluate_timeout_outcome(session.team_kills, session.enemy_kills)
+            }
+            GameMode::FreezeTag => MatchSession::evaluate_freeze_tag_timeout_outcome(
+                session.team_kills,
+                session.enemy_kills,
+            ),
+        };
         if outcome.is_victory() {
             sound.play(SoundEffect::WaveFanfare);
         } else {
@@ -893,19 +1039,125 @@ pub fn apply_orc_color_variations(
             None
         };
 
-        let Some(tex) = variant_tex else {
-            commands.entity(entity).insert(OrcSkinApplied);
-            continue;
+        let final_normal_mat = if let Some(tex) = variant_tex {
+            if let Some(base_mat) = materials.get(&mat_handle.0).cloned() {
+                let mut custom_mat = base_mat;
+                custom_mat.base_color_texture = Some(tex);
+                let new_handle = materials.add(custom_mat);
+                commands
+                    .entity(entity)
+                    .insert(MeshMaterial3d(new_handle.clone()));
+                new_handle
+            } else {
+                mat_handle.0.clone()
+            }
+        } else {
+            mat_handle.0.clone()
         };
 
-        if let Some(base_mat) = materials.get(&mat_handle.0).cloned() {
-            let mut custom_mat = base_mat;
-            custom_mat.base_color_texture = Some(tex);
-            let new_handle = materials.add(custom_mat);
-            commands
-                .entity(entity)
-                .insert((MeshMaterial3d(new_handle), OrcSkinApplied));
+        let frozen_mat = if let Some(base_mat) = materials.get(&final_normal_mat).cloned() {
+            let mut icy = base_mat;
+            icy.base_color = Color::srgb(0.32, 0.70, 1.0);
+            icy.emissive = LinearRgba::new(0.16, 0.52, 1.35, 1.0);
+            icy.perceptual_roughness = 0.22;
+            icy.metallic = 0.14;
+            materials.add(icy)
+        } else {
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(0.32, 0.70, 1.0),
+                emissive: LinearRgba::new(0.16, 0.52, 1.35, 1.0),
+                perceptual_roughness: 0.22,
+                metallic: 0.14,
+                ..default()
+            })
+        };
+
+        commands.entity(entity).insert((
+            OrcSkinApplied,
+            OrcFreezeMaterial {
+                orc_entity,
+                normal: final_normal_mat,
+                frozen: frozen_mat,
+                applied_frozen: false,
+            },
+        ));
+    }
+}
+
+/// Synchronise l'apparence bleutée, la pause d'animation et la couleur de l'orbe des Orcs
+/// lorsqu'ils sont figés ou réactivés en mode « Chat ».
+pub fn sync_orc_frozen_visuals(
+    session: Res<MatchSession>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    parents: Query<&ChildOf>,
+    orcs: Query<&EnemyOrc>,
+    mut freeze_meshes: Query<(&mut OrcFreezeMaterial, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut anim_players: Query<(Entity, &mut AnimationPlayer), With<OrcAnimAttached>>,
+    orbs: Query<(&ChildOf, &EnemyHealthOrb)>,
+) {
+    for (mut fm, mut mesh_mat) in &mut freeze_meshes {
+        let Ok(orc) = orcs.get(fm.orc_entity) else {
+            continue;
+        };
+        if orc.frozen != fm.applied_frozen {
+            mesh_mat.0 = if orc.frozen {
+                fm.frozen.clone()
+            } else {
+                fm.normal.clone()
+            };
+            fm.applied_frozen = orc.frozen;
         }
+    }
+
+    for (entity, mut anim_player) in &mut anim_players {
+        let Some(orc_entity) = find_ancestor_orc_entity(entity, &parents, &orcs) else {
+            continue;
+        };
+        let Ok(orc) = orcs.get(orc_entity) else {
+            continue;
+        };
+        if orc.frozen {
+            anim_player.pause_all();
+        } else {
+            anim_player.resume_all();
+        }
+    }
+
+    if session.game_mode == GameMode::FreezeTag {
+        for (child_of, orb) in &orbs {
+            let Ok(orc) = orcs.get(child_of.parent()) else {
+                continue;
+            };
+            let target_color = if orc.frozen {
+                Color::srgb(0.32, 0.78, 1.0)
+            } else {
+                match orc.team {
+                    Team::PlayerTeam => Color::srgb(0.22, 0.96, 0.52),
+                    Team::EnemyTeam => Color::srgb(1.0, 0.28, 0.24),
+                }
+            };
+            if let Some(mat) = materials.get_mut(&orb.material) {
+                if mat.base_color != target_color {
+                    let lin = target_color.to_linear();
+                    mat.base_color = target_color;
+                    mat.emissive =
+                        LinearRgba::new(lin.red * 2.2, lin.green * 2.2, lin.blue * 2.2, 1.0);
+                }
+            }
+        }
+    }
+}
+
+fn compute_adjacent_loot_pos(arena: Option<&ArenaMap>, enemy_pos: Vec3, incoming_dir: Vec3) -> Vec3 {
+    let mut side = Vec3::new(-incoming_dir.z, 0.0, incoming_dir.x).normalize_or_zero();
+    if side.length_squared() < 0.01 {
+        side = Vec3::X;
+    }
+    let desired = enemy_pos + side * 1.45;
+    if let Some(arena) = arena {
+        arena.resolve_horizontal_circle(desired, 0.45, enemy_pos.y, 1.2)
+    } else {
+        desired
     }
 }
 
@@ -943,11 +1195,12 @@ pub fn update_enemies(
     let player_pos = player_tf.translation;
     let player_aim_pos = player_pos + Vec3::Y * 1.32;
 
-    let positions: Vec<(Entity, Vec3)> = enemies
+    let positions: Vec<(Entity, Vec3, Team, bool)> = enemies
         .iter()
-        .map(|(e, tf, _)| (e, tf.translation))
+        .map(|(e, tf, orc)| (e, tf.translation, orc.team, orc.frozen))
         .collect();
 
+    let game_mode = session.game_mode;
     let final_rush = session.time_remaining <= 45.0 || session.enemies_remaining <= 2;
     let mut rng = rand::thread_rng();
 
@@ -957,23 +1210,104 @@ pub fn update_enemies(
         }
         orc.hit_bounce = (orc.hit_bounce - dt * 5.0).max(0.0);
         orc.boop_cooldown = (orc.boop_cooldown - dt).max(0.0);
+        if orc.unfreeze_grace > 0.0 {
+            orc.unfreeze_grace = (orc.unfreeze_grace - dt).max(0.0);
+        }
+
+        let pop = ease_out_back(orc.spawn_scale_t);
+        if orc.frozen {
+            // Un combattant figé reste totalement bloqué sur place
+            tf.scale = Vec3::splat(pop);
+            continue;
+        }
 
         let squash = 1.0 + (orc.hit_bounce * std::f32::consts::PI).sin() * 0.24;
         let stretch = 1.0 - (orc.hit_bounce * std::f32::consts::PI).sin() * 0.14;
-        let pop = ease_out_back(orc.spawn_scale_t);
         tf.scale = Vec3::new(pop * squash, pop * stretch, pop * squash);
 
         if !is_playing {
             continue;
         }
 
-        let to_player = Vec3::new(
-            player_pos.x - tf.translation.x,
+        // Choix de la cible selon le mode de jeu :
+        // - Battle Royal : toujours le joueur.
+        // - Mode Chat : priorité à la réactivation d'un coéquipier figé, sinon l'adversaire actif le plus proche.
+        let mut target_pos = player_pos;
+        let mut target_aim_pos = player_aim_pos;
+        let mut target_is_player = true;
+        let mut target_is_ally_rescue = false;
+        let mut has_target = true;
+
+        if game_mode == GameMode::FreezeTag {
+            let mut nearest_frozen_ally: Option<(f32, Vec3, Vec3, bool)> = None;
+            let mut nearest_active_enemy: Option<(f32, Vec3, Vec3, bool)> = None;
+
+            // Prendre le joueur en compte
+            let d_player = tf.translation.distance_squared(player_pos);
+            if orc.team == Team::PlayerTeam {
+                if player.frozen {
+                    nearest_frozen_ally = Some((d_player, player_pos, player_aim_pos, true));
+                }
+            } else if !player.frozen {
+                nearest_active_enemy = Some((d_player, player_pos, player_aim_pos, true));
+            }
+
+            // Prendre les autres IA en compte
+            for &(other_e, other_pos, other_team, other_frozen) in &positions {
+                if other_e == entity {
+                    continue;
+                }
+                let d_sq = tf.translation.distance_squared(other_pos);
+                let aim = other_pos + Vec3::Y * 1.35;
+                if other_team == orc.team {
+                    if other_frozen
+                        && nearest_frozen_ally
+                            .as_ref()
+                            .is_none_or(|(best_d, _, _, _)| d_sq < *best_d)
+                    {
+                        nearest_frozen_ally = Some((d_sq, other_pos, aim, false));
+                    }
+                } else if !other_frozen
+                    && nearest_active_enemy
+                        .as_ref()
+                        .is_none_or(|(best_d, _, _, _)| d_sq < *best_d)
+                {
+                    nearest_active_enemy = Some((d_sq, other_pos, aim, false));
+                }
+            }
+
+            let choose_rescue = match (&nearest_frozen_ally, &nearest_active_enemy) {
+                (Some((d_ally, _, _, _)), Some((d_enemy, _, _, _))) => {
+                    // Sauve en priorité un coéquipier figé, sauf si un ennemi est collé (< 5m) et l'allié loin (> 16m)
+                    !(*d_enemy < 25.0 && *d_ally > 256.0)
+                }
+                (Some(_), None) => true,
+                _ => false,
+            };
+
+            if choose_rescue {
+                if let Some((_, pos, aim, is_p)) = nearest_frozen_ally {
+                    target_pos = pos;
+                    target_aim_pos = aim;
+                    target_is_player = is_p;
+                    target_is_ally_rescue = true;
+                }
+            } else if let Some((_, pos, aim, is_p)) = nearest_active_enemy {
+                target_pos = pos;
+                target_aim_pos = aim;
+                target_is_player = is_p;
+            } else {
+                has_target = false;
+            }
+        }
+
+        let to_target = Vec3::new(
+            target_pos.x - tf.translation.x,
             0.0,
-            player_pos.z - tf.translation.z,
+            target_pos.z - tf.translation.z,
         );
-        let dist_to_player = to_player.length();
-        let forward_dir = to_player.normalize_or_zero();
+        let dist_to_target = to_target.length();
+        let forward_dir = to_target.normalize_or_zero();
 
         let muzzle_pos = muzzles
             .iter()
@@ -981,19 +1315,21 @@ pub fn update_enemies(
             .map(|(gtf, _)| gtf.translation())
             .unwrap_or(tf.translation + Vec3::Y * 1.48 + forward_dir * 0.75);
 
-        let has_los = dist_to_player <= ORC_FIRE_RANGE
-            && arena.has_line_of_sight(muzzle_pos, player_aim_pos);
+        let has_los = has_target
+            && dist_to_target <= ORC_FIRE_RANGE
+            && arena.has_line_of_sight(muzzle_pos, target_aim_pos);
 
         if !orc.alerted
-            && (final_rush
-                || dist_to_player <= 12.0
-                || (dist_to_player <= ORC_DETECT_RANGE && has_los))
+            && (game_mode == GameMode::FreezeTag
+                || final_rush
+                || dist_to_target <= 12.0
+                || (dist_to_target <= ORC_DETECT_RANGE && has_los))
         {
             orc.alerted = true;
         }
 
         let mut sep = Vec3::ZERO;
-        for &(other_e, other_pos) in &positions {
+        for &(other_e, other_pos, _, _) in &positions {
             if other_e == entity {
                 continue;
             }
@@ -1008,14 +1344,20 @@ pub fn update_enemies(
             }
         }
 
-        let (steer, move_speed, look_dir) = if orc.alerted {
+        let (steer, move_speed, look_dir) = if orc.alerted && has_target {
             let right = Vec3::new(-forward_dir.z, 0.0, forward_dir.x);
-            let (s, spd) = if has_los && (5.5..11.5).contains(&dist_to_player) {
+            let (s, spd) = if target_is_ally_rescue {
+                if has_los && dist_to_target < 12.0 {
+                    (sep.normalize_or_zero(), orc.speed * 0.35)
+                } else {
+                    ((forward_dir + sep * 0.75).normalize_or_zero(), orc.speed * 1.05)
+                }
+            } else if has_los && (5.5..11.5).contains(&dist_to_target) {
                 (
                     (right * orc.strafe_sign + sep * 0.9).normalize_or_zero(),
                     orc.speed * 0.55,
                 )
-            } else if dist_to_player > 3.2 {
+            } else if dist_to_target > 3.2 {
                 (
                     (forward_dir + right * (0.30 * orc.strafe_sign) + sep * 0.85)
                         .normalize_or_zero(),
@@ -1070,21 +1412,28 @@ pub fn update_enemies(
 
         // --- TIR AU FUSIL DE L'ORC ---
         orc.shoot_timer -= dt;
+        let min_fire_dist = if target_is_ally_rescue { 1.0 } else { 1.8 };
         if orc.alerted
+            && has_target
             && orc.shoot_timer <= 0.0
             && orc.spawn_scale_t >= 0.95
             && has_los
-            && dist_to_player >= 1.8
+            && dist_to_target >= min_fire_dist
         {
-            orc.shoot_timer = 1.65 + rng.gen_range(0.0..0.75);
+            orc.shoot_timer = if target_is_ally_rescue {
+                0.95 + rng.gen_range(0.0..0.35)
+            } else {
+                1.65 + rng.gen_range(0.0..0.75)
+            };
 
             if let Some(ref assets) = enemy_assets {
+                let spread_amp = if target_is_ally_rescue { 0.014 } else { 0.042 };
                 let spread = Vec3::new(
-                    rng.gen_range(-0.042..0.042),
-                    rng.gen_range(-0.022..0.022),
-                    rng.gen_range(-0.042..0.042),
+                    rng.gen_range(-spread_amp..spread_amp),
+                    rng.gen_range(-spread_amp * 0.5..spread_amp * 0.5),
+                    rng.gen_range(-spread_amp..spread_amp),
                 );
-                let shot_dir = ((player_aim_pos - muzzle_pos).normalize_or_zero() + spread)
+                let shot_dir = ((target_aim_pos - muzzle_pos).normalize_or_zero() + spread)
                     .normalize_or_zero();
 
                 let color_idx = orc.blaster_color_index % effect_assets.palette_materials.len();
@@ -1095,6 +1444,8 @@ pub fn update_enemies(
                     MeshMaterial3d(shot_mat),
                     Transform::from_translation(muzzle_pos),
                     OrcProjectile {
+                        team: orc.team,
+                        shooter: entity,
                         velocity: shot_dir * 21.5,
                         age: 0.0,
                         max_lifetime: 3.0,
@@ -1108,13 +1459,21 @@ pub fn update_enemies(
             }
         }
 
-        // Contact rapproché faisant perdre des PV
-        if dist_to_player < 1.55
+        // Contact rapproché avec le joueur (uniquement pour les Orcs ennemis)
+        let dist_to_player = Vec2::new(
+            player_pos.x - tf.translation.x,
+            player_pos.z - tf.translation.z,
+        )
+        .length();
+        if orc.team == Team::EnemyTeam
+            && target_is_player
+            && !target_is_ally_rescue
+            && dist_to_player < 1.55
             && (player_pos.y - tf.translation.y).abs() < 1.8
             && orc.boop_cooldown <= 0.0
         {
             orc.boop_cooldown = 1.6;
-            if player.boop_invuln_timer <= 0.0 {
+            if player.boop_invuln_timer <= 0.0 && !player.frozen {
                 player.boop_invuln_timer = 1.1;
                 player.hp = (player.hp - ORC_MELEE_DAMAGE).max(0);
                 player.hit_flash = 1.0;
@@ -1127,41 +1486,59 @@ pub fn update_enemies(
                 sound.play(SoundEffect::PlayerBoop);
 
                 if player.hp <= 0 {
-                    if let Some(ref mut b) = blaster {
-                        let idx = b.weapon_index;
-                        b.reset_for_weapon(weapon_catalog.get(idx));
+                    if game_mode == GameMode::FreezeTag {
+                        player.frozen = true;
+                        player.knockback = Vec3::ZERO;
+                        player.velocity_y = 0.0;
+                        session.enemy_kills += 1;
+                        toast.show(crate::i18n::t("toast.player_frozen"), 3.0);
+                    } else {
+                        if let Some(ref mut b) = blaster {
+                            let idx = b.weapon_index;
+                            b.reset_for_weapon(weapon_catalog.get(idx));
+                        }
+                        respawn_player_at_team_spawn(
+                            &mut commands,
+                            &effect_assets,
+                            &mut materials,
+                            &sound,
+                            &arena,
+                            &mut session,
+                            &mut toast,
+                            &mut player,
+                            &mut player_tf,
+                        );
                     }
-                    respawn_player_at_team_spawn(
-                        &mut commands,
-                        &effect_assets,
-                        &mut materials,
-                        &sound,
-                        &arena,
-                        &mut session,
-                        &mut toast,
-                        &mut player,
-                        &mut player_tf,
-                    );
                 }
             }
         }
     }
 }
 
-/// Met à jour les projectiles tirés par les Orcs, réduit les PV du joueur et gère
-/// son respawn au point d'équipe (+1 kill pour les ennemis) lorsque les PV tombent à 0.
+/// Met à jour les projectiles tirés par les Orcs :
+/// - En Battle Royal : réduit les PV du joueur et gère son respawn à 0 PV.
+/// - En mode « Chat » : fige les adversaires (+1 point + loot à côté) et réactive les coéquipiers figés (score inchangé).
 pub fn update_orc_projectiles(
     mut commands: Commands,
     state: Res<State<GameState>>,
     time: Res<Time>,
     arena: Res<ArenaMap>,
-    effect_assets: Res<EffectAssets>,
-    (weapon_catalog, mut blaster): (Res<WeaponCatalog>, Option<ResMut<BlasterState>>),
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut session: ResMut<MatchSession>,
-    mut toast: ResMut<ToastMessage>,
-    sound: Res<SoundEngine>,
-    mut player_q: Query<(&mut Player, &mut Transform), Without<OrcProjectile>>,
+    (effect_assets, sound): (Res<EffectAssets>, Res<SoundEngine>),
+    (loot_probs, loot_assets, weapon_catalog, asset_server): (
+        Res<LootDropProbabilities>,
+        Res<LootAssets>,
+        Res<WeaponCatalog>,
+        Res<AssetServer>,
+    ),
+    (mut blaster, mut materials, mut session, mut toast): (
+        Option<ResMut<BlasterState>>,
+        ResMut<Assets<StandardMaterial>>,
+        ResMut<MatchSession>,
+        ResMut<ToastMessage>,
+    ),
+    mut player_q: Query<(&mut Player, &mut Transform), (Without<OrcProjectile>, Without<EnemyOrc>)>,
+    mut enemies: Query<(Entity, &Transform, &mut EnemyOrc), Without<OrcProjectile>>,
+    existing_loots: Query<&LootItem>,
     mut projectiles: Query<(Entity, &mut Transform, &mut OrcProjectile)>,
 ) {
     if *state.get() != GameState::Playing {
@@ -1172,6 +1549,19 @@ pub fn update_orc_projectiles(
     let Ok((mut player, mut player_tf)) = player_q.single_mut() else {
         return;
     };
+    let game_mode = session.game_mode;
+
+    let mut unavailable_weapons: Vec<usize> = blaster
+        .as_ref()
+        .map(|b| b.unlocked_weapons.clone())
+        .unwrap_or_else(|| vec![0]);
+    for loot in &existing_loots {
+        if let LootDropKind::Weapon { weapon_index } = loot.kind {
+            if !unavailable_weapons.contains(&weapon_index) {
+                unavailable_weapons.push(weapon_index);
+            }
+        }
+    }
 
     for (entity, mut tf, mut proj) in &mut projectiles {
         proj.age += dt;
@@ -1185,19 +1575,58 @@ pub fn update_orc_projectiles(
         let step_delta = proj.velocity * (dt / steps as f32);
         let mut world_hit = None;
         let mut hit_player = false;
+        let mut hit_orc: Option<Entity> = None;
 
         for _ in 0..steps {
             let prev = tf.translation;
             let next = prev + step_delta;
 
-            let horiz_dist = Vec2::new(next.x - player_pos.x, next.z - player_pos.z).length();
-            let in_height =
-                next.y >= player_pos.y - 0.1 && next.y <= player_pos.y + player.current_height() + 0.15;
+            // Vérification collision joueur
+            let can_hit_player = match game_mode {
+                GameMode::BattleRoyale => proj.team == Team::EnemyTeam,
+                GameMode::FreezeTag => {
+                    (proj.team == Team::EnemyTeam && !player.frozen)
+                        || (proj.team == Team::PlayerTeam && player.frozen)
+                }
+            };
+            if can_hit_player {
+                let horiz_dist = Vec2::new(next.x - player_pos.x, next.z - player_pos.z).length();
+                let in_height = next.y >= player_pos.y - 0.1
+                    && next.y <= player_pos.y + player.current_height() + 0.15;
 
-            if horiz_dist <= PLAYER_RADIUS + 0.24 && in_height {
-                tf.translation = next;
-                hit_player = true;
-                break;
+                if horiz_dist <= PLAYER_RADIUS + 0.24 && in_height {
+                    tf.translation = next;
+                    hit_player = true;
+                    break;
+                }
+            }
+
+            // En mode Chat, les projectiles des IA peuvent aussi figer les adversaires ou réactiver les alliés figés
+            if game_mode == GameMode::FreezeTag {
+                for (orc_e, orc_tf, orc) in &enemies {
+                    if orc_e == proj.shooter {
+                        continue;
+                    }
+                    // Un tir allié traverse les coéquipiers déjà actifs
+                    if orc.team == proj.team && !orc.frozen {
+                        continue;
+                    }
+                    let horiz_dist = Vec2::new(
+                        next.x - orc_tf.translation.x,
+                        next.z - orc_tf.translation.z,
+                    )
+                    .length();
+                    let in_height = next.y >= orc_tf.translation.y - 0.1
+                        && next.y <= orc_tf.translation.y + ENEMY_HEIGHT + 0.15;
+                    if horiz_dist <= ENEMY_RADIUS + 0.28 && in_height {
+                        tf.translation = next;
+                        hit_orc = Some(orc_e);
+                        break;
+                    }
+                }
+                if hit_orc.is_some() {
+                    break;
+                }
             }
 
             if let Some(hit) = arena.trace_world_hit(prev, next, 0.20) {
@@ -1212,7 +1641,33 @@ pub fn update_orc_projectiles(
             spawn_paint_burst(&mut commands, &effect_assets, tf.translation, proj.color_index);
             commands.entity(entity).despawn();
 
-            if player.boop_invuln_timer <= 0.0 {
+            if game_mode == GameMode::FreezeTag {
+                if proj.team == Team::EnemyTeam {
+                    if !player.frozen && player.boop_invuln_timer <= 0.0 {
+                        player.hp = (player.hp - proj.damage).max(0);
+                        player.hit_flash = 1.0;
+                        sound.play_pitched(SoundEffect::PlayerBoop, 0.95);
+                        if player.hp <= 0 {
+                            player.frozen = true;
+                            player.knockback = Vec3::ZERO;
+                            player.velocity_y = 0.0;
+                            session.enemy_kills += 1;
+                            toast.show(crate::i18n::t("toast.player_frozen"), 3.0);
+                        }
+                    }
+                } else if player.frozen {
+                    player.frozen = false;
+                    player.hp = player.max_hp;
+                    player.boop_invuln_timer = 2.0;
+                    spawn_arrival_sparkles(
+                        &mut commands,
+                        &effect_assets,
+                        player_tf.translation + Vec3::Y * 0.9,
+                    );
+                    sound.play_pitched(SoundEffect::WeaponReloadReady, 1.25);
+                    toast.show(crate::i18n::t("toast.player_unfrozen"), 2.4);
+                }
+            } else if player.boop_invuln_timer <= 0.0 {
                 player.hp = (player.hp - proj.damage).max(0);
                 player.hit_flash = 1.0;
                 sound.play_pitched(SoundEffect::PlayerBoop, 0.95);
@@ -1233,6 +1688,67 @@ pub fn update_orc_projectiles(
                         &mut player,
                         &mut player_tf,
                     );
+                }
+            }
+        } else if let Some(target_orc_e) = hit_orc {
+            commands.entity(entity).despawn();
+            if let Ok((_, orc_tf, mut orc)) = enemies.get_mut(target_orc_e) {
+                if orc.team != proj.team {
+                    if !orc.frozen && orc.unfreeze_grace <= 0.0 {
+                        orc.hp = (orc.hp - proj.damage as f32).max(0.0);
+                        orc.hit_bounce = 0.6;
+                        if orc.hp <= 0.0 {
+                            orc.frozen = true;
+                            orc.hit_bounce = 0.8;
+                            match proj.team {
+                                Team::PlayerTeam => session.team_kills += 1,
+                                Team::EnemyTeam => session.enemy_kills += 1,
+                            }
+                            spawn_paint_burst(&mut commands, &effect_assets, tf.translation, 1);
+                            sound.play_pitched(SoundEffect::OrcBoing, 0.85);
+                            let loot_pos = compute_adjacent_loot_pos(
+                                Some(&arena),
+                                orc_tf.translation,
+                                proj.velocity,
+                            );
+                            if let Some(LootDropKind::Weapon { weapon_index }) =
+                                spawn_guaranteed_enemy_loot(
+                                    &mut commands,
+                                    &loot_probs,
+                                    &loot_assets,
+                                    &weapon_catalog,
+                                    &asset_server,
+                                    &unavailable_weapons,
+                                    loot_pos,
+                                )
+                            {
+                                if !unavailable_weapons.contains(&weapon_index) {
+                                    unavailable_weapons.push(weapon_index);
+                                }
+                            }
+                        } else {
+                            spawn_paint_burst(
+                                &mut commands,
+                                &effect_assets,
+                                tf.translation,
+                                proj.color_index,
+                            );
+                            sound.play_pitched(SoundEffect::OrcBoing, 1.0);
+                        }
+                    } else {
+                        spawn_paint_burst(&mut commands, &effect_assets, tf.translation, 1);
+                    }
+                } else if orc.frozen {
+                    orc.frozen = false;
+                    orc.hp = orc.max_hp;
+                    orc.unfreeze_grace = 1.5;
+                    orc.hit_bounce = 0.5;
+                    spawn_arrival_sparkles(
+                        &mut commands,
+                        &effect_assets,
+                        orc_tf.translation + Vec3::Y * 0.9,
+                    );
+                    sound.play_pitched(SoundEffect::WeaponReloadReady, 1.22);
                 }
             }
         } else if let Some(hit) = world_hit {
@@ -1728,11 +2244,16 @@ pub fn evaluate_orc_projectile_hit(
 
 /// Détection d'impact localisée (tête / corps / reste) des projectiles du joueur sur les Orcs,
 /// suivie de la finalisation des impacts sur les murs/obstacles si aucun ennemi n'était devant.
+/// En mode « Chat », toucher un ennemi le fige (+1 point + loot à côté) et toucher un allié figé le réactive.
 pub fn handle_projectile_enemy_hits(
     mut commands: Commands,
     effect_assets: Res<EffectAssets>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut session: ResMut<MatchSession>,
+    (mut session, mut toast, arena): (
+        ResMut<MatchSession>,
+        Option<ResMut<ToastMessage>>,
+        Option<Res<ArenaMap>>,
+    ),
     mut blaster: Option<ResMut<BlasterState>>,
     sound: Res<SoundEngine>,
     (loot_probs, loot_assets, weapon_catalog, asset_server): (
@@ -1759,6 +2280,7 @@ pub fn handle_projectile_enemy_hits(
         (Without<EnemyOrc>, Without<ChromaProjectile>),
     >,
 ) {
+    let game_mode = session.game_mode;
     let mut newly_alerted_positions: Vec<Vec3> = Vec::new();
     let mut unavailable_weapons: Vec<usize> = blaster
         .as_ref()
@@ -1781,8 +2303,18 @@ pub fn handle_projectile_enemy_hits(
         let mut best_hit: Option<(Entity, OrcProjectileHit)> = None;
 
         for (enemy_entity, enemy_tf, orc, hitbox_bones, _) in &enemies {
-            if orc.hp <= 0.0 {
-                continue;
+            match game_mode {
+                GameMode::BattleRoyale => {
+                    if orc.hp <= 0.0 {
+                        continue;
+                    }
+                }
+                GameMode::FreezeTag => {
+                    // Les tirs du joueur traversent ses coéquipiers déjà actifs
+                    if orc.team == Team::PlayerTeam && !orc.frozen {
+                        continue;
+                    }
+                }
             }
 
             let rig = hitbox_bones
@@ -1813,6 +2345,108 @@ pub fn handle_projectile_enemy_hits(
             };
 
             commands.entity(proj_entity).despawn();
+
+            if game_mode == GameMode::FreezeTag {
+                if orc.team == Team::EnemyTeam {
+                    if !orc.frozen && orc.unfreeze_grace <= 0.0 {
+                        let damage_dealt = hit_info.zone.compute_damage(proj.damage, orc.max_hp);
+                        orc.hp = (orc.hp - damage_dealt).max(0.0);
+                        orc.hit_bounce = match hit_info.zone {
+                            HitZone::Head | HitZone::Body => 1.0,
+                            HitZone::Other => 0.45,
+                        };
+                        if let Some(ref mut b) = blaster {
+                            b.register_hit_feedback(hit_info.zone, damage_dealt);
+                        }
+
+                        if orc.hp <= 0.0 {
+                            orc.frozen = true;
+                            session.team_kills += 1;
+                            session.score += 100;
+                            spawn_paint_burst(&mut commands, &effect_assets, hit_info.impact_pos, 1);
+                            if hit_info.zone == HitZone::Head {
+                                sound.play_pitched(SoundEffect::ConfettiExplosion, 1.18);
+                            } else {
+                                sound.play_pitched(SoundEffect::ConfettiExplosion, 1.05);
+                            }
+
+                            let loot_pos = compute_adjacent_loot_pos(
+                                arena.as_deref(),
+                                enemy_tf.translation,
+                                proj.velocity,
+                            );
+                            if let Some(LootDropKind::Weapon { weapon_index }) =
+                                spawn_guaranteed_enemy_loot(
+                                    &mut commands,
+                                    &loot_probs,
+                                    &loot_assets,
+                                    &weapon_catalog,
+                                    &asset_server,
+                                    &unavailable_weapons,
+                                    loot_pos,
+                                )
+                            {
+                                if !unavailable_weapons.contains(&weapon_index) {
+                                    unavailable_weapons.push(weapon_index);
+                                }
+                            }
+
+                            if let Some(ref mut t) = toast {
+                                t.show(
+                                    crate::i18n::tf(
+                                        "toast.enemy_frozen",
+                                        &[
+                                            ("team", &session.team_kills.to_string()),
+                                            ("enemy", &session.enemy_kills.to_string()),
+                                        ],
+                                    ),
+                                    2.0,
+                                );
+                            }
+                        } else {
+                            let hp_ratio = (orc.hp / orc.max_hp.max(1.0)).clamp(0.0, 1.0);
+                            spawn_paint_burst(
+                                &mut commands,
+                                &effect_assets,
+                                hit_info.impact_pos,
+                                proj.color_index,
+                            );
+                            let boing_pitch = match hit_info.zone {
+                                HitZone::Head | HitZone::Body => 1.0 + (1.0 - hp_ratio) * 0.35,
+                                HitZone::Other => 0.80 + (1.0 - hp_ratio) * 0.15,
+                            };
+                            sound.play_pitched(SoundEffect::OrcBoing, boing_pitch);
+                        }
+                    } else {
+                        spawn_paint_burst(&mut commands, &effect_assets, hit_info.impact_pos, 1);
+                    }
+                } else if orc.frozen {
+                    // Coéquipier figé touché par le joueur -> réactivation à PV max, score inchangé !
+                    orc.frozen = false;
+                    orc.hp = orc.max_hp;
+                    orc.unfreeze_grace = 1.5;
+                    orc.hit_bounce = 0.6;
+                    spawn_arrival_sparkles(
+                        &mut commands,
+                        &effect_assets,
+                        enemy_tf.translation + Vec3::Y * 0.9,
+                    );
+                    sound.play_pitched(SoundEffect::WeaponReloadReady, 1.25);
+                    if let Some(ref mut t) = toast {
+                        t.show(
+                            crate::i18n::tf(
+                                "toast.ally_unfrozen",
+                                &[
+                                    ("team", &session.team_kills.to_string()),
+                                    ("enemy", &session.enemy_kills.to_string()),
+                                ],
+                            ),
+                            2.2,
+                        );
+                    }
+                }
+                continue;
+            }
 
             let damage_dealt = hit_info.zone.compute_damage(proj.damage, orc.max_hp);
             orc.hp = (orc.hp - damage_dealt).max(0.0);
@@ -1952,6 +2586,9 @@ mod tests {
 
     fn dummy_orc() -> EnemyOrc {
         EnemyOrc {
+            team: Team::EnemyTeam,
+            frozen: false,
+            unfreeze_grace: 0.0,
             gender: OrcGender::Male,
             outfit: OrcOutfit::Ranger,
             color_variant: 0,
@@ -2422,5 +3059,287 @@ mod tests {
             .expect("tir jambe glTF");
             assert_eq!(l.zone, HitZone::Other);
         }
+    }
+
+    #[test]
+    fn freeze_tag_hit_freezes_enemy_spawns_adjacent_loot_and_teammate_shot_unfreezes_without_changing_score() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Mesh>()
+            .init_asset::<StandardMaterial>()
+            .init_asset::<Scene>();
+
+        let effect_assets = {
+            let mut meshes = app.world_mut().resource_mut::<Assets<Mesh>>();
+            let cube = meshes.add(Cuboid::new(0.1, 0.1, 0.1));
+            drop(meshes);
+            let mut mats = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+            let m = mats.add(StandardMaterial::default());
+            drop(mats);
+            EffectAssets {
+                confetti_cube: cube.clone(),
+                bubble_sphere: cube.clone(),
+                star_diamond: cube.clone(),
+                shockwave_sphere: cube.clone(),
+                splatter_quad: cube.clone(),
+                palette_materials: vec![m.clone(); 7],
+                splatter_materials: vec![vec![m]; 7],
+                splatter_seq: std::sync::atomic::AtomicU32::new(0),
+            }
+        };
+
+        let loot_assets = {
+            let mut meshes = app.world_mut().resource_mut::<Assets<Mesh>>();
+            let m_mesh = meshes.add(Cuboid::new(0.1, 0.1, 0.1));
+            drop(meshes);
+            let mut mats = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+            let m_mat = mats.add(StandardMaterial::default());
+            drop(mats);
+            LootAssets {
+                cross_vertical: m_mesh.clone(),
+                cross_horizontal: m_mesh.clone(),
+                halo_ring: m_mesh,
+                health_material: m_mat.clone(),
+                health_halo_material: m_mat.clone(),
+                weapon_halo_material: m_mat,
+            }
+        };
+
+        let (normal_mat, frozen_mat) = {
+            let mut mats = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+            (
+                mats.add(StandardMaterial {
+                    base_color: Color::srgb(0.4, 0.8, 0.4),
+                    ..default()
+                }),
+                mats.add(StandardMaterial {
+                    base_color: Color::srgb(0.32, 0.70, 1.0),
+                    ..default()
+                }),
+            )
+        };
+
+        app.insert_resource(effect_assets)
+            .insert_resource(loot_assets)
+            .insert_resource(LootDropProbabilities::default())
+            .insert_resource(WeaponCatalog {
+                weapons: vec![
+                    WeaponDefinition::builtin_fusil_chromatique(),
+                    WeaponDefinition::builtin_hk416f(),
+                ],
+            })
+            .insert_resource(SoundEngine::start(&AudioSettings {
+                enabled: false,
+                ..default()
+            }))
+            .insert_resource(MatchSession {
+                game_mode: GameMode::FreezeTag,
+                total_enemies: 2,
+                enemies_remaining: 2,
+                allies_total: 2,
+                allies_active: 2,
+                team_kills: 0,
+                enemy_kills: 1,
+                ..default()
+            })
+            .add_systems(Update, (handle_projectile_enemy_hits, sync_orc_frozen_visuals).chain());
+
+        // 1) Ennemi actif à x = 0
+        let enemy_e = app
+            .world_mut()
+            .spawn((Transform::from_xyz(0.0, 0.0, 0.0), dummy_orc()))
+            .with_children(|p| {
+                p.spawn(Transform::default());
+            })
+            .id();
+        let enemy_mesh_e = app
+            .world_mut()
+            .spawn((
+                MeshMaterial3d(normal_mat.clone()),
+                OrcFreezeMaterial {
+                    orc_entity: enemy_e,
+                    normal: normal_mat.clone(),
+                    frozen: frozen_mat.clone(),
+                    applied_frozen: false,
+                },
+            ))
+            .id();
+
+        // 2) Coéquipier figé à x = 8 (avec 0 PV)
+        let mut frozen_ally = dummy_orc();
+        frozen_ally.team = Team::PlayerTeam;
+        frozen_ally.hp = 0.0;
+        frozen_ally.frozen = true;
+        let ally_e = app
+            .world_mut()
+            .spawn((Transform::from_xyz(8.0, 0.0, 0.0), frozen_ally))
+            .with_children(|p| {
+                p.spawn(Transform::default());
+            })
+            .id();
+
+        // Tir 1 (corps = -40 PV sur 100 PV) -> ne fige PAS encore l'ennemi !
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, 1.45, -0.5),
+            ChromaProjectile {
+                prev_pos: Vec3::new(0.0, 1.45, 1.5),
+                velocity: Vec3::new(0.0, 0.0, -50.0),
+                age: 0.02,
+                max_lifetime: 2.0,
+                color_index: 0,
+                damage: 40.0,
+                radius: 0.20,
+                pending_world_hit: None,
+            },
+        ));
+
+        app.update();
+
+        let enemy_after_first = app.world().get::<EnemyOrc>(enemy_e).unwrap();
+        assert!(!enemy_after_first.frozen, "l'ennemi ne doit pas être figé tant qu'il a des PV");
+        assert!((enemy_after_first.hp - 60.0).abs() < 1e-4);
+        assert_eq!(app.world().resource::<MatchSession>().team_kills, 0);
+        assert_eq!(
+            app.world_mut()
+                .query_filtered::<&Transform, With<LootItem>>()
+                .iter(app.world())
+                .count(),
+            0
+        );
+
+        // Tir 2 (tête = -100% PV -> 0 PV) -> fige l'ennemi (ne le despawn pas), +1 point, loot à côté, matériau bleu
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, 1.98, -0.5),
+            ChromaProjectile {
+                prev_pos: Vec3::new(0.0, 1.98, 1.5),
+                velocity: Vec3::new(0.0, 0.0, -50.0),
+                age: 0.02,
+                max_lifetime: 2.0,
+                color_index: 0,
+                damage: 40.0,
+                radius: 0.20,
+                pending_world_hit: None,
+            },
+        ));
+
+        // Tir du joueur sur son coéquipier figé -> doit le réactiver à PV max sans changer les points
+        app.world_mut().spawn((
+            Transform::from_xyz(8.0, 1.45, -0.5),
+            ChromaProjectile {
+                prev_pos: Vec3::new(8.0, 1.45, 1.5),
+                velocity: Vec3::new(0.0, 0.0, -50.0),
+                age: 0.02,
+                max_lifetime: 2.0,
+                color_index: 1,
+                damage: 40.0,
+                radius: 0.20,
+                pending_world_hit: None,
+            },
+        ));
+
+        app.update();
+
+        // L'ennemi existe toujours mais est figé (0 PV) et passé en matériau bleuté
+        let enemy_orc = app
+            .world()
+            .get::<EnemyOrc>(enemy_e)
+            .expect("en mode Chat, l'ennemi touché ne doit pas disparaître");
+        assert!(enemy_orc.frozen, "l'ennemi à 0 PV doit être figé");
+        assert!(enemy_orc.hp <= 0.0);
+        let applied_mat = app.world().get::<MeshMaterial3d<StandardMaterial>>(enemy_mesh_e).unwrap();
+        assert_eq!(
+            applied_mat.0, frozen_mat,
+            "le matériau de l'ennemi figé doit basculer vers le matériau bleuté"
+        );
+
+        // Un loot est apparu à côté de l'ennemi figé
+        let loot_positions: Vec<Vec3> = app
+            .world_mut()
+            .query_filtered::<&Transform, With<LootItem>>()
+            .iter(app.world())
+            .map(|tf| tf.translation)
+            .collect();
+        assert_eq!(loot_positions.len(), 1, "un loot doit apparaître à côté de l'ennemi figé");
+        let horiz_offset = Vec2::new(loot_positions[0].x, loot_positions[0].z).length();
+        assert!(
+            horiz_offset > 0.5 && horiz_offset < 2.5,
+            "le loot doit apparaître à côté de l'ennemi (décalage horizontal: {horiz_offset})"
+        );
+
+        // Le coéquipier figé a été réactivé avec ses PV restaurés
+        let ally_orc = app.world().get::<EnemyOrc>(ally_e).unwrap();
+        assert!(!ally_orc.frozen, "le coéquipier figé doit être réactivé");
+        assert!((ally_orc.hp - ally_orc.max_hp).abs() < 1e-4);
+
+        // +1 point pour l'équipe du joueur (ennemi figé), 0 changement pour la réactivation alliée
+        let session = app.world().resource::<MatchSession>();
+        assert_eq!(session.team_kills, 1);
+        assert_eq!(session.enemy_kills, 1);
+    }
+
+    #[test]
+    fn freeze_tag_match_ends_when_entire_team_is_frozen() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin))
+            .init_state::<GameState>()
+            .insert_resource(SoundEngine::start(&AudioSettings {
+                enabled: false,
+                ..default()
+            }))
+            .insert_resource(MatchSession {
+                game_mode: GameMode::FreezeTag,
+                time_remaining: 120.0,
+                total_enemies: 2,
+                enemies_remaining: 2,
+                allies_total: 2,
+                allies_active: 2,
+                ..default()
+            })
+            .add_systems(Update, evaluate_match_rules);
+
+        app.world_mut()
+            .resource_mut::<NextState<GameState>>()
+            .set(GameState::Playing);
+        app.update();
+
+        // Joueur actif + 1 allié actif + 2 ennemis tous figés -> victoire immédiate !
+        app.world_mut().spawn(Player {
+            yaw: 0.0,
+            pitch: 0.0,
+            velocity_y: 0.0,
+            knockback: Vec3::ZERO,
+            grounded: true,
+            is_crouching: false,
+            crouch_blend: 0.0,
+            walk_bob: 0.0,
+            horizontal_speed: 0.0,
+            hp: PLAYER_MAX_HP,
+            max_hp: PLAYER_MAX_HP,
+            hit_flash: 0.0,
+            boop_invuln_timer: 0.0,
+            frozen: false,
+        });
+        let mut ally = dummy_orc();
+        ally.team = Team::PlayerTeam;
+        app.world_mut().spawn(ally);
+
+        for _ in 0..2 {
+            let mut e = dummy_orc();
+            e.team = Team::EnemyTeam;
+            e.frozen = true;
+            app.world_mut().spawn(e);
+        }
+
+        app.update();
+        app.update();
+
+        assert_eq!(
+            *app.world().resource::<State<GameState>>().get(),
+            GameState::MatchEnded
+        );
+        assert_eq!(
+            app.world().resource::<MatchSession>().outcome,
+            Some(MatchOutcome::VictoryAllEnemiesFrozen)
+        );
     }
 }

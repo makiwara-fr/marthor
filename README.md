@@ -26,7 +26,8 @@
   - If your HP drops to `0`, the enemies score `+1 kill` and you respawn at your team's respawn point with `100 HP`.
   - When the countdown ends, the match stops: **victory** if your team has strictly more kills than the enemies (`Team Kills > Enemy Kills`), otherwise **defeat**.
   - On the pause or end-of-match screen, `Enter` resumes or restarts the map and `Tab` returns to map selection.
-- **Modern international keyboard/mouse handling**: supports the **W3C / physical scancode** standard (ZQSD on AZERTY = WASD on QWERTY, automatically), a **logical** mode, layout presets (`azerty`, `qwerty`, `qwertz`, `colemak`, `custom`) and arrow keys.
+- **Translations (`locales/*.toml`)**: every on-screen text (HUD, menus, toasts, map and weapon names/descriptions) comes from `locales/en.toml` (English) or `locales/fr.toml` (French). The language follows the computer's locale and falls back to **English** when the locale isn't supported. Force one with `language` in `config/video_audio.toml`, or add a language by copying `locales/en.toml` to `locales/<code>.toml`.
+- **Modern international keyboard/mouse handling**: supports the **W3C / physical scancode** standard (ZQSD on AZERTY = WASD on QWERTY, automatically), a **logical** mode, layout presets (`auto` — picked from the computer's locale: France/Belgium → AZERTY, Germany/Austria/Switzerland… → QWERTZ, otherwise QWERTY — `azerty`, `qwerty`, `qwertz`, `colemak`, `custom`) and arrow keys.
 - **Supported resolutions**: `1080p` (`1920x1080`) and `2160p` (`3840x2160`).
 - **TOML configuration files** (hot-reload in game with `F5`):
   - `config/controls.toml` (keyboard & mouse)
@@ -48,7 +49,7 @@ cargo run
 ```toml
 [general]
 input_mode = "physical"      # "physical" (recommended, international standard) or "logical"
-layout_preset = "azerty"     # "azerty", "qwerty", "qwertz", "colemak" or "custom"
+layout_preset = "auto"       # "auto" (from the computer's locale), "azerty", "qwerty", "qwertz", "colemak" or "custom"
 allow_arrow_keys = true
 
 [mouse]
@@ -75,6 +76,9 @@ reload_config = "F5"
 ### 2. Video & Audio (`config/video_audio.toml`)
 
 ```toml
+[general]
+language = "auto"            # "auto" (computer's locale, English if unsupported), "en", "fr"…
+
 [video]
 resolution = "1080p"         # "1080p" (1920x1080) or "2160p" (3840x2160)
 window_mode = "windowed"     # "windowed", "borderless_fullscreen" or "fullscreen"
@@ -98,7 +102,7 @@ weapon_drop_chance = 0.25    # probability (0.0–1.0) that it drops a weapon
 health_restore_amount = 20   # HP restored by a health pack
 ```
 
-## Default controls (AZERTY)
+## Default controls (AZERTY layout shown; the movement keys follow your layout)
 
 | Action | Key |
 |---|---|

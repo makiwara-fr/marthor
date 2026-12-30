@@ -58,12 +58,13 @@ impl HitZone {
         }
     }
 
-    pub fn label_fr(self) -> &'static str {
-        match self {
-            Self::Head => "TÊTE",
-            Self::Body => "CORPS",
-            Self::Other => "EXTRÉMITÉ",
-        }
+    /// Nom traduit de la zone touchée (`zone.head` / `zone.body` / `zone.other`).
+    pub fn label(self) -> String {
+        crate::i18n::t(match self {
+            Self::Head => "zone.head",
+            Self::Body => "zone.body",
+            Self::Other => "zone.other",
+        })
     }
 }
 
@@ -431,6 +432,17 @@ pub struct WeaponDefinition {
 }
 
 impl WeaponDefinition {
+    /// Nom de l'arme traduit (`weapon.<id>.name`), sinon celui du TOML.
+    pub fn display_name(&self) -> String {
+        crate::i18n::t_or(&format!("weapon.{}.name", self.id), &self.name)
+    }
+
+    /// Description traduite (`weapon.<id>.description`), sinon celle du TOML.
+    #[allow(dead_code)]
+    pub fn display_description(&self) -> String {
+        crate::i18n::t_or(&format!("weapon.{}.description", self.id), &self.description)
+    }
+
     pub fn builtin_fusil_chromatique() -> Self {
         toml::from_str(BUILTIN_FIRST_WEAPON_TOML)
             .expect("weapons/01_fusil_chromatique.toml intégré doit être valide")
@@ -1350,11 +1362,17 @@ pub fn handle_weapon_fire_and_reload(
             blaster.reset_for_weapon(next_def);
             blaster.skin_dirty = true;
             let ads_hint = if next_def.ads.enabled {
-                "  [Clic Droit : Visée Red Dot]"
+                crate::i18n::t("toast.weapon_ads_hint")
             } else {
-                ""
+                String::new()
             };
-            toast.show(format!("Arme équipée : {}{}", next_def.name, ads_hint), 2.2);
+            toast.show(
+                crate::i18n::tf(
+                    "toast.weapon_equipped",
+                    &[("weapon", &next_def.display_name()), ("hint", &ads_hint)],
+                ),
+                2.2,
+            );
             return;
         }
     }

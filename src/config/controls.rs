@@ -24,7 +24,10 @@ pub enum InputMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum LayoutPreset {
+    /// Déduit de la locale de l'ordinateur (France/Belgique → AZERTY, pays germaniques → QWERTZ,
+    /// sinon QWERTY).
     #[default]
+    Auto,
     Azerty,
     Qwerty,
     Qwertz,
@@ -33,13 +36,26 @@ pub enum LayoutPreset {
 }
 
 impl LayoutPreset {
-    pub fn display_name(self) -> &'static str {
+    /// Remplace `Auto` par la disposition correspondant à la locale du système.
+    pub fn effective(self) -> Self {
+        if self != Self::Auto {
+            return self;
+        }
+        match crate::i18n::keyboard_layout_for(&crate::i18n::detect_system_locale()) {
+            "azerty" => Self::Azerty,
+            "qwertz" => Self::Qwertz,
+            _ => Self::Qwerty,
+        }
+    }
+
+    pub fn display_name(self) -> String {
         match self {
-            Self::Azerty => "AZERTY (ZQSD)",
-            Self::Qwerty => "QWERTY (WASD)",
-            Self::Qwertz => "QWERTZ (WASD)",
-            Self::Colemak => "COLEMAK (WARS)",
-            Self::Custom => "Personnalisé",
+            Self::Auto => self.effective().display_name(),
+            Self::Azerty => "AZERTY (ZQSD)".to_string(),
+            Self::Qwerty => "QWERTY (WASD)".to_string(),
+            Self::Qwertz => "QWERTZ (WASD)".to_string(),
+            Self::Colemak => "COLEMAK (WARS)".to_string(),
+            Self::Custom => crate::i18n::t("layout.custom"),
         }
     }
 }
@@ -58,7 +74,7 @@ impl Default for GeneralControls {
     fn default() -> Self {
         Self {
             input_mode: InputMode::Physical,
-            layout_preset: LayoutPreset::Azerty,
+            layout_preset: LayoutPreset::Auto,
             allow_arrow_keys: true,
         }
     }
@@ -188,7 +204,7 @@ impl ControlsConfig {
     }
 
     pub fn resolve(&self) -> ResolvedControls {
-        let preset = self.general.layout_preset;
+        let preset = self.general.layout_preset.effective();
         let mode = self.general.input_mode;
 
         let (forward, backward, left, right, move_label) = match (mode, preset) {
@@ -202,7 +218,7 @@ impl ControlsConfig {
                 KeyBinding::Physical(KeyCode::KeyD),
                 "Z Q S D".to_string(),
             ),
-            (InputMode::Physical, LayoutPreset::Qwerty | LayoutPreset::Qwertz) => (
+            (InputMode::Physical, LayoutPreset::Qwerty | LayoutPreset::Qwertz | LayoutPreset::Auto) => (
                 KeyBinding::Physical(KeyCode::KeyW),
                 KeyBinding::Physical(KeyCode::KeyS),
                 KeyBinding::Physical(KeyCode::KeyA),
@@ -223,7 +239,7 @@ impl ControlsConfig {
                 KeyBinding::Logical("d".into()),
                 "Z Q S D".to_string(),
             ),
-            (InputMode::Logical, LayoutPreset::Qwerty | LayoutPreset::Qwertz) => (
+            (InputMode::Logical, LayoutPreset::Qwerty | LayoutPreset::Qwertz | LayoutPreset::Auto) => (
                 KeyBinding::Logical("w".into()),
                 KeyBinding::Logical("s".into()),
                 KeyBinding::Logical("a".into()),
@@ -633,12 +649,20 @@ mod tests {
             .expect("config/controls.toml doit exister");
         let cfg: ControlsConfig = toml::from_str(&content).expect("TOML valide");
         assert_eq!(cfg.general.input_mode, InputMode::Physical);
-        assert_eq!(cfg.general.layout_preset, LayoutPreset::Azerty);
+        assert_eq!(cfg.general.layout_preset, LayoutPreset::Auto);
+        let mut cfg = cfg;
+        cfg.general.layout_preset = LayoutPreset::Azerty;
         let resolved = cfg.resolve();
         assert_eq!(resolved.move_label, "Z Q S D");
         assert!(matches!(resolved.move_forward, KeyBinding::Physical(KeyCode::KeyW)));
         assert!(matches!(resolved.move_left, KeyBinding::Physical(KeyCode::KeyA)));
         assert!(matches!(resolved.crouch, KeyBinding::Physical(KeyCode::ControlLeft)));
+    }
+
+    #[test]
+    fn auto_preset_resolves_to_a_concrete_layout() {
+        assert_ne!(LayoutPreset::Auto.effective(), LayoutPreset::Auto);
+        assert_eq!(LayoutPreset::Colemak.effective(), LayoutPreset::Colemak);
     }
 
     #[test]

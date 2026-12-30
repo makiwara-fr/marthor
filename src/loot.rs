@@ -441,10 +441,13 @@ pub fn update_loot_items(
                     b.reset_for_weapon(def);
                     if is_new_weapon {
                         b.skin_dirty = true;
-                        toast.show(format!("Nouvelle arme équipée : {} !", def.name), 2.5);
+                        toast.show(
+                            crate::i18n::tf("toast.weapon_new", &[("weapon", &def.display_name())]),
+                            2.5,
+                        );
                     } else {
                         toast.show(
-                            format!("Arme récupérée : {} (chargeur plein !)", def.name),
+                            crate::i18n::tf("toast.weapon_picked", &[("weapon", &def.display_name())]),
                             2.0,
                         );
                     }

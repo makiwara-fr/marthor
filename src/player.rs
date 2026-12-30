@@ -46,26 +46,16 @@ impl MatchOutcome {
         matches!(self, Self::VictoryAllEliminated | Self::VictoryByScore)
     }
 
-    pub fn headline(self) -> &'static str {
-        if self.is_victory() {
-            "VICTOIRE !"
-        } else {
-            "DÉFAITE !"
-        }
+    pub fn headline(self) -> String {
+        crate::i18n::t(if self.is_victory() { "outcome.victory" } else { "outcome.defeat" })
     }
 
-    pub fn reason_text(self) -> &'static str {
-        match self {
-            Self::VictoryAllEliminated => {
-                "Tous les ennemis de la carte ont été éliminés !"
-            }
-            Self::VictoryByScore => {
-                "Temps écoulé — Votre équipe a plus de kills que les ennemis !"
-            }
-            Self::DefeatByScore => {
-                "Temps écoulé — Votre équipe n'a pas plus de kills que les ennemis."
-            }
-        }
+    pub fn reason_text(self) -> String {
+        crate::i18n::t(match self {
+            Self::VictoryAllEliminated => "outcome.victory_all_eliminated",
+            Self::VictoryByScore => "outcome.victory_by_score",
+            Self::DefeatByScore => "outcome.defeat_by_score",
+        })
     }
 }
 
@@ -314,11 +304,7 @@ pub fn handle_pause_and_shortcuts(
     if controls.just_pressed(&controls.toggle_mute, &physical_keys, &logical_keys) {
         let muted = sound.toggle_mute();
         toast.show(
-            if muted {
-                "Son coupé (M pour réactiver)"
-            } else {
-                "Son activé !"
-            },
+            crate::i18n::t(if muted { "toast.sound_off" } else { "toast.sound_on" }),
             2.2,
         );
     }
@@ -332,9 +318,9 @@ pub fn handle_pause_and_shortcuts(
 
         let new_video_cfg = VideoAudioConfig::load_or_create();
         let (w, h) = new_video_cfg.video.resolution.dimensions();
-        window.title = format!(
-            "Marthor — FPS Coloré ({})",
-            new_video_cfg.video.resolution.label()
+        window.title = crate::i18n::tf(
+            "window.title",
+            &[("resolution", new_video_cfg.video.resolution.label())],
         );
         window.resolution = WindowResolution::new(w, h);
         window.present_mode = new_video_cfg.video.present_mode();
@@ -367,10 +353,12 @@ pub fn handle_pause_and_shortcuts(
         }
 
         toast.show(
-            format!(
-                "Config TOML rechargée : {} | {}",
-                controls.layout_preset.display_name(),
-                video_cfg.video.resolution.label()
+            crate::i18n::tf(
+                "toast.config_reloaded",
+                &[
+                    ("layout", &controls.layout_preset.display_name()),
+                    ("video", video_cfg.video.resolution.label()),
+                ],
             ),
             3.0,
         );

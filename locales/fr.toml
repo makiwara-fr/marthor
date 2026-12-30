@@ -1,0 +1,108 @@
+# ==============================================================================
+# Marthor - Textes français
+# ==============================================================================
+# Les paramètres s'écrivent {nom}. Toute clé présente ici doit exister dans en.toml
+# (l'anglais est la langue de repli).
+
+[window]
+title = "Marthor — FPS Coloré ({resolution})"
+
+[console]
+banner = "=== Marthor ===\n  Langue  : {language}\n  Vidéo   : {resolution} ({window_mode})\n  Clavier : {layout} (mode {input_mode})\n  Cartes  : {maps} disponible(s) dans maps/\n  Armes   : {weapons} disponible(s) dans weapons/\n  Configs : config/controls.toml & config/video_audio.toml"
+
+[layout]
+custom = "Personnalisé"
+yes = "Oui"
+no = "Non"
+
+[input_mode]
+physical = "Physique (standard international W3C/scancodes)"
+logical = "Logique (disposition système)"
+
+[hud]
+timer = "Carte : {map}   |   Chrono : {time}"
+score = "Kills Équipe : {team}  vs  Ennemis : {enemy}   |   Orcs restants : {left} / {total}"
+health = "SANTÉ"
+weapon_stats = "Puissance {power}  •  Cadence {rate}  •  Précision {accuracy}{sight}{crouch}"
+sight_active = "  •  RED DOT"
+sight_hint = "  •  Clic droit : Red Dot"
+crouched = "  •  ACCROUPI (+30%)"
+reload_hint = "[{key}]  RECHARGER"
+reloading = "RECHARGEMENT  {percent} %"
+audio_muted = "Son : MUET"
+audio_on = "Son : ON"
+audio_auto = "Son : AUTO"
+
+[hit]
+head = "TÊTE !  -100% PV"
+body = "{zone}  -{damage} PV"
+other = "{zone}  -{damage} PV (20%)"
+
+[zone]
+head = "TÊTE"
+body = "CORPS"
+other = "EXTRÉMITÉ"
+
+[mapselect]
+title = "MARTHOR — CHOIX DE LA CARTE"
+objective = "Objectif : éliminez tous les Orcs avant la fin du temps imparti !\nSi le temps est dépassé, votre équipe gagne si elle a plus de kills que les ennemis."
+launch = "LANCER LA CARTE SÉLECTIONNÉE (ENTRÉE)"
+card_title = "{index}. {name}   [Durée : {duration}  •  {enemies} ennemis]"
+card_details = "Environnement : {size}m × {size}m ({obstacles} obstacles)  |  {spawns} points de spawn ennemis  |  Cliquez pour jouer"
+
+[controls]
+short = "Contrôles : {move_keys} ({layout})  |  Saut : {jump}  |  Accroupir : {crouch}  |  Tir : Clic {fire}  |  Viser : Clic {aim}  |  Arme : 1-2 / Molette  |  Recharger : {reload}  |  Vidéo : {video}"
+summary = "Clavier ({layout}) : {move_keys}  |  Flèches : {arrows}  |  Mode : {mode}\nSauter : {jump}  |  Sprinter : {sprint}  |  Accroupir : {crouch} (+30% précision)  |  Tirer : Clic {fire}  |  Visée Red Dot : Clic {aim}  |  Arme : 1-2 / Molette  |  Recharger : {reload}\nPause : {pause}  |  Son : {mute}  |  Plein écran : F11  |  Recharger TOML : {reload_config}\nVidéo : {video}"
+
+[pause]
+title = "PAUSE"
+subtitle = "Carte : {map}  |  Temps restant : {time}\nKills Équipe : {team} — Kills Ennemis : {enemy}  |  Orcs restants : {left} / {total}"
+resume = "REPRENDRE (ENTRÉE)"
+replay = "REJOUER CETTE CARTE (ENTRÉE)"
+change_map = "CHOISIR UNE CARTE (TAB)"
+
+[outcome]
+victory = "VICTOIRE !"
+defeat = "DÉFAITE !"
+victory_all_eliminated = "Tous les ennemis de la carte ont été éliminés !"
+victory_by_score = "Temps écoulé — Votre équipe a plus de kills que les ennemis !"
+defeat_by_score = "Temps écoulé — Votre équipe n'a pas plus de kills que les ennemis."
+summary = "{reason}\nCarte : {map}  |  Kills Équipe : {team} — Kills Ennemis : {enemy}  |  Orcs restants : {left} / {total}  |  Durée : {duration}"
+
+[toast]
+sound_off = "Son coupé (M pour réactiver)"
+sound_on = "Son activé !"
+config_reloaded = "Config TOML rechargée : {layout} | {video}"
+map_started = "Carte « {map} » — Éliminez les {enemies} Orcs en {duration} !"
+respawn = "PV à 0 ! Respawn au point d'équipe — Kills : Équipe {team} / Ennemis {enemy}"
+weapon_equipped = "Arme équipée : {weapon}{hint}"
+weapon_ads_hint = "  [Clic Droit : Visée Red Dot]"
+weapon_new = "Nouvelle arme équipée : {weapon} !"
+weapon_picked = "Arme récupérée : {weapon} (chargeur plein !)"
+
+[rating]
+forte = "Forte"
+moyenne = "Moyenne"
+bonne = "Bonne"
+excellente = "Excellente"
+faible = "Faible"
+
+[map.cour_chromatique]
+name = "Cour Chromatique"
+description = "Arène ensoleillée de 64m x 64m avec kiosque central, murs fleuris, arbres en fleurs et ciel de cumulus."
+
+[map.rustik]
+name = "Rustik"
+description = "Bourg fortifié médiéval réaliste de 128m x 128m : place de la statue gothique, donjon nord, marché couvert, maisons à colombages, remparts et tours de guet, sous un ciel d'automne en fin d'après-midi."
+
+[map.pic_du_givre]
+name = "Pic du Givre"
+description = "Station alpine enneigée HD de 144m x 144m cernée de pics rocheux : ciel atmosphérique et halo solaire, textures PBR fines, taillis givrés, herbes enneigées et plaques de neige aléatoires."
+
+[weapon.fusil_chromatique]
+name = "Fusil Chromatique"
+description = "Le fusil chromatique polyvalent : puissant, précis et doté d'un chargeur de 25 orbes."
+
+[weapon.hk416f]
+name = "HK416F"
+description = "Fusil d'assaut HK416F équipé d'une optique point rouge (Red Dot) et d'un chargeur STANAG de 30 coups. Très précis en visée Red Dot, mais sa précision se dégrade si la cadence de tir soutenue est trop élevée."

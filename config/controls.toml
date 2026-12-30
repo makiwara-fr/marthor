@@ -13,6 +13,8 @@
 #                               disposition (ex: "Z", "Q", "S", "D" pour AZERTY).
 #
 # Pré-réglages de disposition (`layout_preset`) :
+#   - "auto"    (défaut : déduit de la locale de l'ordinateur — FR/BE → AZERTY,
+#                DE/AT/CH… → QWERTZ, sinon QWERTY)
 #   - "azerty"  (Français / Belge : ZQSD)
 #   - "qwerty"  (International / US / UK : WASD)
 #   - "qwertz"  (Allemand / Suisse : WASD)
@@ -25,7 +27,7 @@
 
 [general]
 input_mode = "physical"
-layout_preset = "azerty"
+layout_preset = "auto"
 allow_arrow_keys = true
 
 [mouse]

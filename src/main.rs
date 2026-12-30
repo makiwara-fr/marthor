@@ -6,6 +6,7 @@ mod enemy;
 mod facade;
 mod garden_scenery;
 mod hud;
+mod i18n;
 mod loot;
 mod map;
 mod player;
@@ -49,9 +50,10 @@ use weapon::{
 };
 
 fn main() {
+    let video_audio_cfg = VideoAudioConfig::load_or_create();
+    i18n::init(&video_audio_cfg.general.language);
     let controls_cfg = ControlsConfig::load_or_create();
     let resolved_controls = controls_cfg.resolve();
-    let video_audio_cfg = VideoAudioConfig::load_or_create();
     let map_catalog = MapCatalog::load_or_create();
     let weapon_catalog = WeaponCatalog::load_or_create();
     let loot_probabilities = LootDropProbabilities::load_or_create();
@@ -60,13 +62,19 @@ fn main() {
     let (width, height) = video_audio_cfg.video.resolution.dimensions();
 
     println!(
-        "=== Marthor ===\n  Vidéo   : {} ({:?})\n  Clavier : {} (mode {:?})\n  Cartes  : {} disponible(s) dans maps/\n  Armes   : {} disponible(s) dans weapons/\n  Configs : config/controls.toml & config/video_audio.toml",
-        video_audio_cfg.video.resolution.label(),
-        video_audio_cfg.video.window_mode,
-        resolved_controls.layout_preset.display_name(),
-        resolved_controls.input_mode,
-        map_catalog.maps.len(),
-        weapon_catalog.weapons.len(),
+        "{}",
+        i18n::tf(
+            "console.banner",
+            &[
+                ("language", &i18n::translations().language),
+                ("resolution", video_audio_cfg.video.resolution.label()),
+                ("window_mode", &format!("{:?}", video_audio_cfg.video.window_mode)),
+                ("layout", &resolved_controls.layout_preset.display_name()),
+                ("input_mode", &format!("{:?}", resolved_controls.input_mode)),
+                ("maps", &map_catalog.maps.len().to_string()),
+                ("weapons", &weapon_catalog.weapons.len().to_string()),
+            ],
+        )
     );
 
     let asset_dir = if Path::new("assets").is_dir() {
@@ -86,9 +94,9 @@ fn main() {
             })
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    title: format!(
-                        "Marthor — FPS Coloré ({})",
-                        video_audio_cfg.video.resolution.label()
+                    title: i18n::tf(
+                        "window.title",
+                        &[("resolution", video_audio_cfg.video.resolution.label())],
                     ),
                     resolution: WindowResolution::new(width, height),
                     present_mode: video_audio_cfg.video.present_mode(),

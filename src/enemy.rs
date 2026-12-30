@@ -448,7 +448,7 @@ pub fn handle_start_map_match(
     // 5. Initialisation de la session de jeu (chrono + compteurs de kills)
     *session = MatchSession {
         map_index: map_idx,
-        map_name: map_def.name.clone(),
+        map_name: map_def.display_name(),
         duration_secs: map_def.duration_secs,
         time_remaining: map_def.duration_secs,
         total_enemies: chosen_spawns.len(),
@@ -467,11 +467,13 @@ pub fn handle_start_map_match(
 
     sound.play(SoundEffect::WaveFanfare);
     toast.show(
-        format!(
-            "Carte « {} » — Éliminez les {} Orcs en {} !",
-            map_def.name,
-            chosen_spawns.len(),
-            map_def.formatted_duration()
+        crate::i18n::tf(
+            "toast.map_started",
+            &[
+                ("map", &map_def.display_name()),
+                ("enemies", &chosen_spawns.len().to_string()),
+                ("duration", &map_def.formatted_duration()),
+            ],
         ),
         3.2,
     );
@@ -1274,9 +1276,12 @@ fn respawn_player_at_team_spawn(
 
     spawn_arrival_sparkles(commands, effect_assets, respawn_pos + Vec3::Y * 0.35);
     toast.show(
-        format!(
-            "PV à 0 ! Respawn au point d'équipe — Kills : Équipe {} / Ennemis {}",
-            session.team_kills, session.enemy_kills
+        crate::i18n::tf(
+            "toast.respawn",
+            &[
+                ("team", &session.team_kills.to_string()),
+                ("enemy", &session.enemy_kills.to_string()),
+            ],
         ),
         2.8,
     );

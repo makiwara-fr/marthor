@@ -212,6 +212,16 @@ pub struct MapDefinition {
 }
 
 impl MapDefinition {
+    /// Nom de la carte traduit (`locales/*.toml`, clé `map.<id>.name`), sinon celui du TOML.
+    pub fn display_name(&self) -> String {
+        crate::i18n::t_or(&format!("map.{}.name", self.id), &self.name)
+    }
+
+    /// Description traduite (`map.<id>.description`), sinon celle du TOML.
+    pub fn display_description(&self) -> String {
+        crate::i18n::t_or(&format!("map.{}.description", self.id), &self.description)
+    }
+
     pub fn builtin_cour_chromatique() -> Self {
         toml::from_str(BUILTIN_FIRST_MAP_TOML)
             .expect("maps/01_cour_chromatique.toml intégré doit être valide")

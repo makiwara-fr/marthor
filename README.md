@@ -1,53 +1,61 @@
-# Marthor — FPS Coloré & Non Violent en Rust
+# Marthor — A Colorful, Non-Violent FPS in Rust
 
-**Marthor** est un jeu de tir à la première personne (FPS) développé en **Rust** avec le moteur **Bevy**, pensé pour limiter la violence grâce à une direction artistique joyeuse et colorée :
+**Marthor** is a first-person shooter (FPS) built in **Rust** with the **Bevy** engine. Its cheerful, colorful art direction keeps the violence low:
 
-- **Designs colorés** : arène ensoleillée aux tons pastel, obstacles ludiques façon blocs de jeu, nuages flottants dans un ciel azur et interface arrondie avec jauge de **PV (100 PV)**.
-- **Combats colorés & explosions non réalistes** : les Orcs portent un blaster-jouet fantaisiste (`assets/models/whimsical_blaster.glb`, *Kenney Blaster Kit*, CC0) et tirent des Chroma-Orbs colorés faisant perdre des PV lorsqu'ils ont une ligne de vue dégagée ; chaque Orc touché rebondit avec un *boing* et éclate à 0 énergie en une pluie de confettis, d'étoiles, de bulles flottantes et d'ondes arc-en-ciel !
-- **Modèles 3D libres (Quaternius & Kenney)** :
-  - Ennemis Orcs animés et habillés : `assets/models/orc_male.glb` & `assets/models/orc_female.glb` avec 3 silhouettes vestimentaires (*Peasant*, *Ranger*, *Ranger* encapuchonné), 3 couleurs de peau et 3 variantes de couleurs par tenue (*Characters - Fantasy Races*, *Modular Character Outfits - Fantasy* CC0 & *Universal Animation Library* par Quaternius)
-  - Arme futuriste : **Fusil Chromatique** (`weapons/01_fusil_chromatique.toml` + `assets/models/chroma_blaster.glb`, accélérateur à plasma dont les pièces lumineuses prennent la couleur du prochain tir) — puissance **forte** (`40` dégâts / 3 tirs par Orc), cadence **moyenne** (`4.5` tirs/s), chargeur de **25 coups**, précision **bonne** (`88 %` avec cône dynamique) et animations 3D complètes (équipement, marche/sprint, recul, rechargement à pirouette `R`)
-  - Les modèles `chroma_blaster.glb` et `hk416f.glb` se régénèrent avec Blender : `blender -b --factory-startup -P tools/build_chroma_blaster.py` (ou `tools/build_hk416f.py`)
-  - Décor aérien : `assets/models/cloud.glb` (*Kenney*, CC0)
-- **Structure orientée Cartes (`maps/*.toml`) & choix de carte au lancement** :
-  - Chaque carte définit un **environnement 3D**, un **point de respawn pour le joueur et son équipe**, des **points définis de respawn ennemi** (sur lesquels les ennemis de la carte sont répartis aléatoirement à chaque lancement) et une **durée de partie**.
-  - Écran de **sélection de carte** dès l'ouverture du jeu (navigation souris ou clavier).
-  - Cartes incluses :
-    - **Cour Chromatique** (`maps/01_cour_chromatique.toml`) — arène `64 m × 64 m` avec **10 Orcs** répartis aléatoirement parmi 16 points de spawn et une durée de **3 minutes (`03:00`)**. Jardin clos ensoleillé : ciel de cumulus volumétriques, murs de brique peinte, allées de pierre, place en terrazzo, et décor replacé aléatoirement à chaque partie (arbres en fleurs, lierre, massifs fleuris, collines, pétales, papillons) réglable via `[environment.garden]`.
-    - **Rustik** (`maps/02_rustik.toml`) — bourg fortifié médiéval réaliste `128 m × 128 m` avec textures PBR et modèles 3D open-source (CC0 Poly Haven : pavés, remparts, donjon, maisons à colombages, marché couvert, statue gothique, tonneaux, caisses, tables et lanternes), **16 Orcs** parmi 24 points de spawn et une durée de **4 minutes (`04:00`)**. Fin d'après-midi d'automne : cumulus et soleil bas, façades à colombages générées aléatoirement (fenêtres, volets, jardinières), arbres roux, lierre, mousse, feuilles mortes, bannières, oiseaux et cheminées fumantes.
-    - **Pic du Givre** (`maps/03_pic_du_givre.toml`) — station alpine enneigée `96 m × 96 m` cernée d'un panorama 360° de sommets glacés, avec sanctuaire de cristal central, refuge du sommet, chalets alpins, belvédères rocheux, forêt de sapins enneigés, toits enneigés, cheminées fumantes, cumulus et chute de neige animée, **14 Orcs** parmi 20 points de spawn et une durée de **3 minutes 30 (`03:30`)**.
-- **Règles de victoire & score d'équipe** :
-  - **Victoire immédiate** dès que tous les ennemis de la carte sont éliminés.
-  - Si vos PV tombent à `0`, les ennemis marquent `+1 kill` et vous réapparaissez au point de respawn de votre équipe avec `100 PV`.
-  - À la fin du compte à rebours, la partie s'arrête : **victoire** si votre équipe a strictement plus de kills que les ennemis (`Kills Équipe > Kills Ennemis`), sinon **défaite**.
-- **Gestion clavier/souris internationale moderne** : supporte le standard **W3C / scancodes physiques** (ZQSD en AZERTY = WASD en QWERTY automatiquement), le mode **logique**, les pré-réglages (`azerty`, `qwerty`, `qwertz`, `colemak`, `custom`) ainsi que les touches fléchées.
-- **Résolutions supportées** : `1080p` (`1920x1080`) et `2160p` (`3840x2160`).
-- **Configuration par fichiers TOML** (rechargement à chaud en jeu via `F5`) :
-  - `config/controls.toml` (clavier & souris)
-  - `config/video_audio.toml` (vidéo & son)
+- **Colorful design**: a sunlit arena in pastel tones, playful toy-block obstacles, floating clouds in an azure sky, and a rounded UI with a **health bar (100 HP)**.
+- **Colorful combat & unrealistic explosions**: Orcs carry a whimsical toy blaster (`assets/models/whimsical_blaster.glb`, *Kenney Blaster Kit*, CC0) and fire colorful Chroma-Orbs that drain your HP when they have a clear line of sight. Each Orc you hit bounces with a *boing*, and bursts at 0 energy into a shower of confetti, stars, floating bubbles and rainbow shockwaves!
+- **Hit zones**: damage depends on where you hit — a **headshot** is an instant elimination, a body shot deals the weapon's full damage, and limbs and extremities deal 20 %.
+- **Weapons** (`weapons/*.toml`, switch with `1`–`9` or the mouse wheel):
+  - **Chromatic Rifle** (`weapons/01_fusil_chromatique.toml` + `assets/models/chroma_blaster.glb`): a plasma accelerator whose glowing parts take the color of the next shot. **Strong** power (`40` damage / 3 body shots per Orc), **medium** fire rate (`4.5` shots/s), **25-round** magazine, **good** accuracy (`88 %` with a dynamic spread cone).
+  - **HK416F** (`weapons/02_hk416f.toml` + `assets/models/hk416f.glb`): an assault rifle with a red-dot sight and a 30-round magazine (`42` damage, `5.8` shots/s). Very accurate when aiming down sights (right mouse button), but accuracy degrades under sustained fire.
+  - Full 3D animations (equip, walk/sprint, recoil, spinning reload with `R`).
+  - The `chroma_blaster.glb` and `hk416f.glb` models can be regenerated with Blender: `blender -b --factory-startup -P tools/build_chroma_blaster.py` (or `tools/build_hk416f.py`).
+- **Loot** (`config/loot.toml`): defeated Orcs can drop health packs (`+20 HP`, 45 % chance) or a weapon (25 % chance).
+- **Free 3D models (Quaternius & Kenney)**:
+  - Animated, dressed Orc enemies: `assets/models/orc_male.glb` & `assets/models/orc_female.glb`, with 3 outfit silhouettes (*Peasant*, *Ranger*, hooded *Ranger*), 3 skin colors and 3 color variants per outfit (*Characters - Fantasy Races*, *Modular Character Outfits - Fantasy* CC0 & *Universal Animation Library* by Quaternius).
+  - Sky decoration: `assets/models/cloud.glb` (*Kenney*, CC0).
+- **Map-driven structure (`maps/*.toml`) & map selection at launch**:
+  - Each map defines a **3D environment**, a **respawn point for the player and their team**, a set of **enemy spawn points** (the map's enemies are randomly distributed across them at every launch) and a **match duration**.
+  - A **map selection screen** appears when the game opens (mouse or keyboard navigation).
+  - Included maps:
+    - **Cour Chromatique** (`maps/01_cour_chromatique.toml`) — a `64 m × 64 m` arena with **10 Orcs** randomly placed among 16 spawn points and a **3-minute (`03:00`)** match. A sunlit walled garden: volumetric cumulus sky, painted brick walls, stone paths, a terrazzo plaza, and scenery re-scattered at random every match (flowering trees, ivy, flower beds, hills, petals, butterflies), tunable via `[environment.garden]`.
+    - **Rustik** (`maps/02_rustik.toml`) — a realistic medieval fortified town, `128 m × 128 m`, with PBR textures and open-source 3D models (CC0 Poly Haven: cobblestones, ramparts, keep, half-timbered houses, covered market, gothic statue, barrels, crates, tables and lanterns), **16 Orcs** among 24 spawn points and a **4-minute (`04:00`)** match. Late autumn afternoon: cumulus clouds and a low sun, randomly generated half-timbered facades (windows, shutters, planters), russet trees, ivy, moss, fallen leaves, banners, birds and smoking chimneys.
+    - **Pic du Givre** (`maps/03_pic_du_givre.toml`) — a snowy alpine resort, `144 m × 144 m`, ringed by a 360° panorama of rocky peaks, with an atmospheric sky and sun halo, fine PBR textures, frosted thickets, snow-covered grass, random snow patches, a central crystal sanctuary, a summit lodge, alpine chalets, rocky viewpoints, a forest of snowy firs, smoking chimneys and animated snowfall. **19 Orcs** among 26 spawn points and a **4 minute 30 (`04:30`)** match.
+- **Victory rules & team score**:
+  - **Instant victory** as soon as all of the map's enemies are eliminated.
+  - If your HP drops to `0`, the enemies score `+1 kill` and you respawn at your team's respawn point with `100 HP`.
+  - When the countdown ends, the match stops: **victory** if your team has strictly more kills than the enemies (`Team Kills > Enemy Kills`), otherwise **defeat**.
+  - On the pause or end-of-match screen, `Enter` resumes or restarts the map and `Tab` returns to map selection.
+- **Modern international keyboard/mouse handling**: supports the **W3C / physical scancode** standard (ZQSD on AZERTY = WASD on QWERTY, automatically), a **logical** mode, layout presets (`azerty`, `qwerty`, `qwertz`, `colemak`, `custom`) and arrow keys.
+- **Supported resolutions**: `1080p` (`1920x1080`) and `2160p` (`3840x2160`).
+- **TOML configuration files** (hot-reload in game with `F5`):
+  - `config/controls.toml` (keyboard & mouse)
+  - `config/video_audio.toml` (video & audio)
+  - `config/loot.toml` (item drop probabilities)
 
-## Lancer le jeu
+## Run the game
 
 ```bash
 cargo run
 ```
 
-*(Note : le profil `dev` compile automatiquement les dépendances en mode optimisé `opt-level = 3` pour assurer une excellente fluidité dès le premier lancement.)*
+*(Note: the `dev` profile automatically builds dependencies with `opt-level = 3`, so the game runs smoothly from the very first launch.)*
 
-## Configuration TOML
+## TOML configuration
 
-### 1. Clavier & Souris (`config/controls.toml`)
+### 1. Keyboard & Mouse (`config/controls.toml`)
 
 ```toml
 [general]
-input_mode = "physical"      # "physical" (recommandé, standard international) ou "logical"
-layout_preset = "azerty"     # "azerty", "qwerty", "qwertz", "colemak" ou "custom"
+input_mode = "physical"      # "physical" (recommended, international standard) or "logical"
+layout_preset = "azerty"     # "azerty", "qwerty", "qwertz", "colemak" or "custom"
 allow_arrow_keys = true
 
 [mouse]
 sensitivity = 0.16
 invert_y = false
-fire_button = "Left"         # "Left", "Right" ou "Middle"
+fire_button = "Left"         # "Left", "Right" or "Middle"
+aim_button = "Right"         # Red-dot / ADS aiming: "Right", "Left" or "Middle"
 
 [bindings]
 move_forward = "Z"
@@ -57,21 +65,22 @@ move_right = "D"
 jump = "Space"
 sprint = "ShiftLeft"
 crouch = "ControlLeft"
+reload_weapon = "R"
 pause = "Escape"
 toggle_fullscreen = "F11"
 toggle_mute = "M"
 reload_config = "F5"
 ```
 
-### 2. Vidéo & Son (`config/video_audio.toml`)
+### 2. Video & Audio (`config/video_audio.toml`)
 
 ```toml
 [video]
-resolution = "1080p"         # "1080p" (1920x1080) ou "2160p" (3840x2160)
-window_mode = "windowed"     # "windowed", "borderless_fullscreen" ou "fullscreen"
+resolution = "1080p"         # "1080p" (1920x1080) or "2160p" (3840x2160)
+window_mode = "windowed"     # "windowed", "borderless_fullscreen" or "fullscreen"
 vsync = true
 fov_degrees = 75.0
-msaa = "4x"                  # "off", "2x" ou "4x"
+msaa = "4x"                  # "off", "2x" or "4x"
 shadows = true
 
 [audio]
@@ -81,22 +90,34 @@ sfx_volume = 0.90
 music_volume = 0.30
 ```
 
-## Contrôles par défaut (AZERTY)
+### 3. Loot (`config/loot.toml`)
 
-| Action | Touche |
+```toml
+health_pack_chance = 0.45    # probability (0.0–1.0) that a defeated Orc drops a health pack
+weapon_drop_chance = 0.25    # probability (0.0–1.0) that it drops a weapon
+health_restore_amount = 20   # HP restored by a health pack
+```
+
+## Default controls (AZERTY)
+
+| Action | Key |
 |---|---|
-| Se déplacer | `Z` `Q` `S` `D` (ou flèches directionnelles) |
-| Viser | Souris |
-| Tirer des Chroma-Orbs | Clic gauche |
-| Recharger le chargeur (25 coups) | `R` (ou automatique à `0/25`) |
-| Sauter | `Espace` |
-| Sprinter | `Shift` gauche |
-| S'accroupir (+30 % précision) | `Ctrl` gauche |
-| Pause / Libérer le curseur | `Échap` |
-| Plein écran | `F11` |
-| Couper / activer le son | `M` |
-| Recharger les fichiers TOML | `F5` |
+| Move | `Z` `Q` `S` `D` (or arrow keys) |
+| Aim | Mouse |
+| Fire Chroma-Orbs | Left click |
+| Aim down sights (red dot) | Right click |
+| Switch weapon | `1`–`9` or mouse wheel |
+| Reload | `R` (or automatic at `0` rounds) |
+| Jump | `Space` |
+| Sprint | Left `Shift` |
+| Crouch (+30 % accuracy) | Left `Ctrl` |
+| Pause / Release the cursor | `Esc` |
+| Resume / restart (pause & end screens) | `Enter` |
+| Back to map selection (pause & end screens) | `Tab` |
+| Fullscreen | `F11` |
+| Mute / unmute | `M` |
+| Reload TOML files | `F5` |
 
-## Crédits des assets open-source
+## Open-source asset credits
 
-Voir [assets/CREDITS.md](assets/CREDITS.md).
+See [assets/CREDITS.md](assets/CREDITS.md).

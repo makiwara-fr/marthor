@@ -57,7 +57,6 @@ objective_tag = "氷鬼モード（2チーム）：敵のHPを0にして青く�
 launch = "選択したマップを開始 (ENTER)"
 card_title = "{index}. {name}   [時間：{duration}  •  敵 {enemies} 体]"
 card_title_tag = "{index}. {name}   [時間：{duration}  •  {team_size} vs {team_size}]"
-card_details = "環境：{size}m × {size}m（障害物 {obstacles} 個）  |  敵スポーン地点 {spawns} 箇所  |  クリックしてプレイ"
 
 [controls]
 short = "操作：{move_keys} ({layout})  |  ジャンプ：{jump}  |  しゃがみ：{crouch}  |  射撃：{fire}クリック  |  照準：{aim}クリック  |  武器：1-2 / ホイール  |  リロード：{reload}  |  映像：{video}"

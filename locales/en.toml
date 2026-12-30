@@ -59,7 +59,6 @@ objective_tag = "Freeze Tag (2 teams): drop an enemy's HP to 0 to freeze them in
 launch = "START SELECTED MAP (ENTER)"
 card_title = "{index}. {name}   [Duration: {duration}  •  {enemies} enemies]"
 card_title_tag = "{index}. {name}   [Duration: {duration}  •  {team_size} vs {team_size}]"
-card_details = "Environment: {size}m × {size}m ({obstacles} obstacles)  |  {spawns} enemy spawn points  |  Click to play"
 
 [controls]
 short = "Controls: {move_keys} ({layout})  |  Jump: {jump}  |  Crouch: {crouch}  |  Fire: {fire} click  |  Aim: {aim} click  |  Weapon: 1-2 / Wheel  |  Reload: {reload}  |  Video: {video}"

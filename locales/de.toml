@@ -57,7 +57,6 @@ objective_tag = "Freeze Tag (2 Teams): Senke die LP eines Gegners auf 0, um ihn 
 launch = "AUSGEWÄHLTE KARTE STARTEN (ENTER)"
 card_title = "{index}. {name}   [Dauer: {duration}  •  {enemies} Gegner]"
 card_title_tag = "{index}. {name}   [Dauer: {duration}  •  {team_size} vs {team_size}]"
-card_details = "Umgebung: {size}m × {size}m ({obstacles} Hindernisse)  |  {spawns} Gegner-Spawnpunkte  |  Zum Spielen klicken"
 
 [controls]
 short = "Steuerung: {move_keys} ({layout})  |  Springen: {jump}  |  Ducken: {crouch}  |  Feuern: {fire}-Klick  |  Zielen: {aim}-Klick  |  Waffe: 1-2 / Mausrad  |  Nachladen: {reload}  |  Video: {video}"

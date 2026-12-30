@@ -57,7 +57,6 @@ objective_tag = "Modo Congelados (2 equipos): reduce los PV de un enemigo a 0 pa
 launch = "INICIAR MAPA SELECCIONADO (ENTER)"
 card_title = "{index}. {name}   [Duración: {duration}  •  {enemies} enemigos]"
 card_title_tag = "{index}. {name}   [Duración: {duration}  •  {team_size} vs {team_size}]"
-card_details = "Entorno: {size}m × {size}m ({obstacles} obstáculos)  |  {spawns} puntos de aparición enemigos  |  Haz clic para jugar"
 
 [controls]
 short = "Controles: {move_keys} ({layout})  |  Saltar: {jump}  |  Agacharse: {crouch}  |  Disparar: Clic {fire}  |  Apuntar: Clic {aim}  |  Arma: 1-2 / Rueda  |  Recargar: {reload}  |  Vídeo: {video}"

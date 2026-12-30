@@ -57,7 +57,6 @@ objective_tag = "Modo Pega-Congela (2 equipes): reduza os PV de um inimigo a 0 p
 launch = "INICIAR MAPA SELECIONADO (ENTER)"
 card_title = "{index}. {name}   [Duração: {duration}  •  {enemies} inimigos]"
 card_title_tag = "{index}. {name}   [Duração: {duration}  •  {team_size} vs {team_size}]"
-card_details = "Ambiente: {size}m × {size}m ({obstacles} obstáculos)  |  {spawns} pontos de spawn inimigos  |  Clique para jogar"
 
 [controls]
 short = "Controles: {move_keys} ({layout})  |  Pular: {jump}  |  Agachar: {crouch}  |  Atirar: Clique {fire}  |  Mirar: Clique {aim}  |  Arma: 1-2 / Roda  |  Recarregar: {reload}  |  Vídeo: {video}"

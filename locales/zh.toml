@@ -56,7 +56,6 @@ objective_tag = "冰冻抓人模式（2 支队伍）：将敌人的生命值降�
 launch = "启动所选地图 (ENTER)"
 card_title = "{index}. {name}   [时长：{duration}  •  {enemies} 名敌人]"
 card_title_tag = "{index}. {name}   [时长：{duration}  •  {team_size} vs {team_size}]"
-card_details = "场景：{size}m × {size}m（{obstacles} 个障碍物）  |  {spawns} 个敌人出生点  |  点击开始"
 
 [controls]
 short = "控制：{move_keys} ({layout})  |  跳跃：{jump}  |  下蹲：{crouch}  |  射击：{fire}键  |  瞄准：{aim}键  |  武器：1-2 / 滚轮  |  换弹：{reload}  |  视频：{video}"

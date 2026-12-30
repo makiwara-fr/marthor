@@ -215,7 +215,12 @@ pub struct PauseControlsText;
 const UI_FONT_REGULAR_BYTES: &[u8] = include_bytes!("../assets/fonts/Lato-Medium.ttf");
 const UI_FONT_BOLD_BYTES: &[u8] = include_bytes!("../assets/fonts/Lato-Bold.ttf");
 
-/// Polices Unicode complètes (accents français, guillemets, tirets cadratins, puces, symboles)
+const CJK_FONT_JP_REGULAR_PATH: &str = "assets/fonts/NotoSansJP-Medium.otf";
+const CJK_FONT_JP_BOLD_PATH: &str = "assets/fonts/NotoSansJP-Bold.otf";
+const CJK_FONT_SC_REGULAR_PATH: &str = "assets/fonts/NotoSansSC-Medium.otf";
+const CJK_FONT_SC_BOLD_PATH: &str = "assets/fonts/NotoSansSC-Bold.otf";
+
+/// Polices Unicode complètes (accents latins, CJK pour japonais/chinois, guillemets, tirets, symboles)
 /// remplaçant la police par défaut de Bevy (`FiraMono-subset.ttf`, limitée à l'ASCII `0x20..=0x7E`).
 #[derive(Resource, Clone)]
 pub struct UiFonts {
@@ -241,14 +246,57 @@ impl UiFonts {
     }
 }
 
-/// Remplace `Handle::<Font>::default()` (`FiraMono-subset.ttf`, ASCII uniquement) par une
-/// police Unicode complète supportant tous les caractères accentués français et symboles de l'interface,
-/// et enregistre la ressource [`UiFonts`] (graisses Medium et Bold).
-pub fn install_ui_fonts(app: &mut App) {
+fn load_font_from_disk(relative_path: &str) -> Result<Font, String> {
+    let candidate = std::path::Path::new(relative_path);
+    let path = if candidate.is_file() {
+        candidate.to_path_buf()
+    } else if let Some(exe_rel) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join(relative_path)))
+        .filter(|p| p.is_file())
+    {
+        exe_rel
+    } else {
+        return Err(format!("fichier introuvable : {relative_path}"));
+    };
+
+    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Font::try_from_bytes(bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn load_ui_fonts_for_language(language: &str) -> (Font, Font) {
+    let cjk_pair = match language {
+        "ja" => Some((CJK_FONT_JP_REGULAR_PATH, CJK_FONT_JP_BOLD_PATH)),
+        "zh" => Some((CJK_FONT_SC_REGULAR_PATH, CJK_FONT_SC_BOLD_PATH)),
+        _ => None,
+    };
+
+    if let Some((regular_path, bold_path)) = cjk_pair {
+        match (load_font_from_disk(regular_path), load_font_from_disk(bold_path)) {
+            (Ok(regular), Ok(bold)) => return (regular, bold),
+            (Err(err), _) | (_, Err(err)) => {
+                eprintln!("[fonts] Impossible de charger la police CJK ({err}) — repli sur Lato.");
+            }
+        }
+    }
+
     let regular_font = Font::try_from_bytes(UI_FONT_REGULAR_BYTES.to_vec())
         .expect("assets/fonts/Lato-Medium.ttf doit être une police TTF valide");
     let bold_font = Font::try_from_bytes(UI_FONT_BOLD_BYTES.to_vec())
         .expect("assets/fonts/Lato-Bold.ttf doit être une police TTF valide");
+    (regular_font, bold_font)
+}
+
+/// Remplace `Handle::<Font>::default()` (`FiraMono-subset.ttf`, ASCII uniquement) par une
+/// police Unicode complète (Lato pour les langues latines, Noto Sans JP/SC pour japonais et chinois),
+/// et enregistre la ressource [`UiFonts`] (graisses Medium et Bold).
+pub fn install_ui_fonts(app: &mut App) {
+    let lang = crate::i18n::translations().language.clone();
+    install_ui_fonts_for_language(app, &lang);
+}
+
+pub fn install_ui_fonts_for_language(app: &mut App, language: &str) {
+    let (regular_font, bold_font) = load_ui_fonts_for_language(language);
 
     let default_handle = Handle::<Font>::default();
     let bold_handle = {
@@ -1103,7 +1151,6 @@ fn spawn_map_card_children(
 ) {
     for (idx, map) in catalog.maps.iter().enumerate() {
         let selected = idx == catalog.selected_index;
-        let span = (map.environment.half_size * 2.0).round() as u32;
         let bg = if selected {
             Color::srgba(0.20, 0.32, 0.54, 0.95)
         } else {
@@ -1165,19 +1212,6 @@ fn spawn_map_card_children(
                     Text::new(map.display_description()),
                     ui_fonts.font(16.5),
                     TextColor(Color::srgb(0.90, 0.94, 0.99)),
-                ));
-
-                item.spawn((
-                    Text::new(crate::i18n::tf(
-                        "mapselect.card_details",
-                        &[
-                            ("size", &span.to_string()),
-                            ("obstacles", &map.environment.obstacles.len().to_string()),
-                            ("spawns", &map.enemy_spawn_points.len().to_string()),
-                        ],
-                    )),
-                    ui_fonts.font(15.0),
-                    TextColor(Color::srgb(0.60, 0.92, 0.84)),
                 ));
             });
     }
@@ -2334,5 +2368,89 @@ mod tests {
             regular_face, bold_face,
             "les variantes Regular/Medium et Bold doivent résoudre vers deux faces distinctes"
         );
+    }
+
+    #[test]
+    fn cjk_ui_fonts_shape_and_rasterize_japanese_and_chinese() {
+        let cases = [
+            (
+                "ja",
+                "MARTHOR — マップ選択 「クロマティック中庭」 64m × 64m • 威力 高い — 氷鬼モード（2チーム）！ 100% HP",
+            ),
+            (
+                "zh",
+                "MARTHOR — 选择地图 「色彩庭院」 64m × 64m • 威力 强 — 冰冻抓人模式（2 支队伍）！ 100% 生命",
+            ),
+        ];
+
+        for (lang, sample) in cases {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+                .init_asset::<Image>()
+                .init_asset::<TextureAtlasLayout>()
+                .add_plugins(bevy::text::TextPlugin);
+            install_ui_fonts_for_language(&mut app, lang);
+
+            let ui_fonts = app.world().resource::<UiFonts>().clone();
+            let fonts = app.world().resource::<Assets<Font>>();
+
+            let mut pipeline = TextPipeline::default();
+            let mut font_system = CosmicFontSystem::default();
+            let mut swash_cache = SwashCache::default();
+
+            let mut check_font = |text_font: TextFont| -> cosmic_text::fontdb::ID {
+                let mut computed = ComputedTextBlock::default();
+                pipeline
+                    .update_buffer(
+                        fonts,
+                        std::iter::once((Entity::PLACEHOLDER, 0, sample, &text_font, Color::WHITE)),
+                        LineBreak::NoWrap,
+                        JustifyText::Left,
+                        TextBounds::UNBOUNDED,
+                        1.0,
+                        &mut computed,
+                        &mut font_system,
+                    )
+                    .expect("la mise en forme CJK doit réussir");
+
+                let mut first_font_id = None;
+                for run in computed.buffer().layout_runs() {
+                    for glyph in run.glyphs.iter() {
+                        let slice = &sample[glyph.start..glyph.end];
+                        assert_ne!(
+                            glyph.glyph_id, 0,
+                            "glyphe CJK manquant (.notdef) pour {lang} sur {:?}",
+                            slice
+                        );
+                        first_font_id.get_or_insert(glyph.font_id);
+                        if !slice.trim().is_empty() {
+                            let physical = glyph.physical((0.0, 0.0), 1.0);
+                            let img = swash_cache
+                                .0
+                                .get_image_uncached(&mut font_system.0, physical.cache_key)
+                                .unwrap_or_else(|| {
+                                    panic!("échec de rastérisation CJK ({lang}) pour {:?}", slice)
+                                });
+                            assert!(
+                                img.placement.width > 0 && img.placement.height > 0,
+                                "bitmap vide lors de la rastérisation CJK ({lang}) de {:?}",
+                                slice
+                            );
+                        }
+                    }
+                }
+                first_font_id.expect("au moins un glyphe attendu")
+            };
+
+            let default_face = check_font(TextFont::from_font_size(20.0));
+            let regular_face = check_font(ui_fonts.font(20.0));
+            let bold_face = check_font(ui_fonts.bold_font(20.0));
+
+            assert_eq!(default_face, regular_face);
+            assert_ne!(
+                regular_face, bold_face,
+                "les variantes Medium et Bold CJK ({lang}) doivent résoudre vers deux faces distinctes"
+            );
+        }
     }
 }

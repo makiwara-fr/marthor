@@ -363,7 +363,9 @@ def _join():
         if len(objs) > 1:
             bpy.ops.object.join()
         o = bpy.context.view_layer.objects.active
-        o.name = o.data.name = name
+        o.name = name
+        # Bevy nomme aussi l'entité de la primitive d'après le maillage : un nom distinct évite d'animer la pièce deux fois
+        o.data.name = f'{name}_mesh'
         p = to_blender(PIVOTS[name])
         o.data.transform(Matrix.Translation(-p))
         o.location = p

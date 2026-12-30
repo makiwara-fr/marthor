@@ -6,7 +6,7 @@
 
 id = "cour_chromatique"
 name = "Cour Chromatique"
-description = "Arène ensoleillée de 64m x 64m avec kiosque central, blocs pastel et plateformes latérales."
+description = "Arène ensoleillée de 64m x 64m avec kiosque central, murs fleuris, arbres en fleurs et ciel de cumulus."
 
 # Durée de la partie en secondes (3 minutes = 180 secondes)
 duration_secs = 180.0
@@ -42,7 +42,7 @@ pad_radius = 2.6
 
 [environment]
 half_size = 32.0
-tile_size = 8.0
+tile_size = 4.0
 sky_color = [0.46, 0.80, 0.98]
 floor_color_a = [0.56, 0.90, 0.74]
 floor_color_b = [0.47, 0.84, 0.70]
@@ -50,14 +50,103 @@ floor_center_color = [0.99, 0.94, 0.74]
 wall_height = 4.2
 central_crystal_pos = [0.0, 2.4, 0.0]
 
-# Nuages décoratifs flottant dans le ciel : [x, y, z, échelle, vitesse]
-clouds = [
-    [-24.0, 16.5, -18.0, 4.2, 0.85],
-    [14.0, 19.0, -24.0, 5.0, 0.65],
-    [26.0, 17.5, 12.0, 4.5, 0.75],
-    [-18.0, 20.5, 22.0, 5.4, 0.55],
-    [0.0, 22.0, -4.0, 3.8, 0.95],
-]
+ambient_color = [0.86, 0.93, 1.0]
+ambient_brightness = 1050.0
+
+# Pelouse tondue en damier, allées de pierre et place centrale en terrazzo
+floor_material_a = "lawn_light"
+floor_material_b = "lawn_dark"
+floor_material_center = "plaza"
+floor_road_material = "pavers"
+floor_road_half_width = 2.0
+wall_material = "brick"
+wall_trim_material = "coping"
+
+# Ciel d'été : azur profond, brume claire à l'horizon et cumulus éclairés par le soleil
+[environment.sky]
+zenith_color = [0.13, 0.33, 0.70]
+mid_sky_color = [0.36, 0.62, 0.92]
+horizon_color = [0.76, 0.87, 0.96]
+alpenglow_color = [0.98, 0.90, 0.78]
+sun_azimuth_deg = 62.0
+sun_elevation_deg = 42.0
+sun_color = [1.0, 0.95, 0.86]
+sun_illuminance = 14500.0
+cirrus_intensity = 0.30
+cumulus_coverage = 0.42
+sky_gain = 1.25
+sun_halo = false
+fog_enabled = true
+fog_color = [0.72, 0.84, 0.95, 0.85]
+fog_sun_color = [1.0, 0.94, 0.82, 0.35]
+fog_start = 70.0
+fog_end = 520.0
+
+# Éléments décoratifs replacés aléatoirement à chaque partie (sans collision)
+[environment.garden]
+grass_tufts = 600
+wildflowers = 320
+shrubs = 34
+pebbles = 60
+wall_vines = 30
+trees = 76
+hills = 16
+petals = 130
+butterflies = 16
+
+# --- Matériaux PBR procéduraux ---
+# `tint_by_block = true` : la texture prend la couleur propre à chaque bloc ou mur
+[environment.materials.lawn_light]
+color = [1.0, 1.0, 1.0]
+base_color_texture = "procedural:lawn_diff"
+normal_map_texture = "procedural:lawn_nor"
+arm_texture = "procedural:lawn_arm"
+uv_tile_meters = 4.0
+
+[environment.materials.lawn_dark]
+color = [0.84, 0.92, 0.84]
+base_color_texture = "procedural:lawn_diff"
+normal_map_texture = "procedural:lawn_nor"
+arm_texture = "procedural:lawn_arm"
+uv_tile_meters = 4.0
+
+[environment.materials.plaza]
+color = [1.0, 0.98, 0.94]
+base_color_texture = "procedural:terrazzo_diff"
+normal_map_texture = "procedural:terrazzo_nor"
+arm_texture = "procedural:terrazzo_arm"
+uv_tile_meters = 2.0
+
+[environment.materials.pavers]
+color = [1.0, 0.97, 0.92]
+base_color_texture = "procedural:garden_pavers_diff"
+normal_map_texture = "procedural:garden_pavers_nor"
+arm_texture = "procedural:garden_pavers_arm"
+uv_tile_meters = 4.0
+
+[environment.materials.brick]
+color = [1.0, 1.0, 1.0]
+base_color_texture = "procedural:painted_brick_diff"
+normal_map_texture = "procedural:painted_brick_nor"
+arm_texture = "procedural:painted_brick_arm"
+uv_tile_meters = 2.8
+tint_by_block = true
+
+[environment.materials.stucco]
+color = [1.0, 1.0, 1.0]
+base_color_texture = "procedural:stucco_diff"
+normal_map_texture = "procedural:stucco_nor"
+arm_texture = "procedural:stucco_arm"
+uv_tile_meters = 2.4
+tint_by_block = true
+
+[environment.materials.coping]
+color = [1.0, 1.0, 1.0]
+base_color_texture = "procedural:stucco_diff"
+normal_map_texture = "procedural:stucco_nor"
+arm_texture = "procedural:stucco_arm"
+uv_tile_meters = 1.6
+tint_by_block = true
 
 # --- Kiosque central (4 colonnes + toit + socle) ---
 [[environment.obstacles]]
@@ -65,36 +154,48 @@ center = [-4.0, 2.2, -4.0]
 size = [1.5, 4.4, 1.5]
 color = [1.00, 0.48, 0.52]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [4.0, 2.2, -4.0]
 size = [1.5, 4.4, 1.5]
 color = [0.24, 0.84, 0.88]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [-4.0, 2.2, 4.0]
 size = [1.5, 4.4, 1.5]
 color = [1.00, 0.84, 0.30]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [4.0, 2.2, 4.0]
 size = [1.5, 4.4, 1.5]
 color = [0.68, 0.54, 0.98]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [0.0, 4.75, 0.0]
 size = [10.2, 0.7, 10.2]
 color = [0.38, 0.72, 1.00]
 trim_color = [1.00, 0.84, 0.30]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [0.0, 0.55, 0.0]
 size = [2.2, 1.1, 2.2]
 color = [0.99, 0.97, 0.92]
 trim_color = [0.96, 0.44, 0.76]
+material = "stucco"
+trim_material = "coping"
 
 # --- 4 grands blocs colorés en diagonale ---
 [[environment.obstacles]]
@@ -102,24 +203,32 @@ center = [-15.0, 1.8, -14.0]
 size = [4.2, 3.6, 4.2]
 color = [1.00, 0.62, 0.30]
 trim_color = [1.00, 0.84, 0.30]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [15.0, 1.8, -14.0]
 size = [4.2, 3.6, 4.2]
 color = [0.96, 0.44, 0.76]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [-15.0, 1.8, 14.0]
 size = [4.2, 3.6, 4.2]
 color = [0.38, 0.72, 1.00]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [15.0, 1.8, 14.0]
 size = [4.2, 3.6, 4.2]
 color = [0.68, 0.54, 0.98]
 trim_color = [1.00, 0.84, 0.30]
+material = "stucco"
+trim_material = "coping"
 
 # --- 4 murets bas colorés ---
 [[environment.obstacles]]
@@ -127,24 +236,32 @@ center = [0.0, 0.75, -16.5]
 size = [8.5, 1.5, 1.4]
 color = [0.24, 0.84, 0.88]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [0.0, 0.75, 16.5]
 size = [8.5, 1.5, 1.4]
 color = [1.00, 0.48, 0.52]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [-11.0, 0.75, 0.0]
 size = [1.5, 1.5, 6.2]
 color = [1.00, 0.84, 0.30]
 trim_color = [1.00, 0.62, 0.30]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [11.0, 0.75, 0.0]
 size = [1.5, 1.5, 6.2]
 color = [0.96, 0.44, 0.76]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 # --- Plateforme Ouest avec marches ---
 [[environment.obstacles]]
@@ -152,16 +269,20 @@ center = [-22.5, 0.8, 0.0]
 size = [5.5, 1.6, 9.0]
 color = [0.68, 0.54, 0.98]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [-19.0, 0.28, -2.5]
 size = [1.8, 0.56, 3.2]
 color = [1.00, 0.84, 0.30]
+material = "stucco"
 
 [[environment.obstacles]]
 center = [-19.0, 0.56, 2.5]
 size = [1.8, 1.12, 3.2]
 color = [0.24, 0.84, 0.88]
+material = "stucco"
 
 # --- Plateforme Est avec marches ---
 [[environment.obstacles]]
@@ -169,16 +290,20 @@ center = [22.5, 0.8, 0.0]
 size = [5.5, 1.6, 9.0]
 color = [1.00, 0.48, 0.52]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [19.0, 0.28, 2.5]
 size = [1.8, 0.56, 3.2]
 color = [1.00, 0.84, 0.30]
+material = "stucco"
 
 [[environment.obstacles]]
 center = [19.0, 0.56, -2.5]
 size = [1.8, 1.12, 3.2]
 color = [0.38, 0.72, 1.00]
+material = "stucco"
 
 # --- 4 cubes jouets dans les coins ---
 [[environment.obstacles]]
@@ -186,21 +311,29 @@ center = [-24.0, 1.25, -23.0]
 size = [3.0, 2.5, 3.0]
 color = [0.24, 0.84, 0.88]
 trim_color = [1.00, 0.84, 0.30]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [24.0, 1.25, -23.0]
 size = [3.0, 2.5, 3.0]
 color = [1.00, 0.84, 0.30]
 trim_color = [1.00, 0.48, 0.52]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [-24.0, 1.25, 23.0]
 size = [3.0, 2.5, 3.0]
 color = [0.96, 0.44, 0.76]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"
 
 [[environment.obstacles]]
 center = [24.0, 1.25, 23.0]
 size = [3.0, 2.5, 3.0]
 color = [1.00, 0.62, 0.30]
 trim_color = [0.99, 0.97, 0.92]
+material = "stucco"
+trim_material = "coping"

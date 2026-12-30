@@ -3,10 +3,13 @@ mod audio;
 mod config;
 mod effects;
 mod enemy;
+mod facade;
+mod garden_scenery;
 mod hud;
 mod loot;
 mod map;
 mod player;
+mod texture_mipmaps;
 mod viewmodel_rig;
 mod weapon;
 
@@ -26,6 +29,7 @@ use enemy::{
     handle_return_to_map_select, handle_start_map_match, setup_enemy_assets, update_enemies,
     update_orc_projectiles,
 };
+use garden_scenery::{animate_garden, animate_village};
 use hud::{
     handle_hud_buttons, install_ui_fonts, setup_hud, update_hud_gameplay, update_hud_overlays,
     update_hud_vitals,
@@ -38,6 +42,7 @@ use player::{
     GameState, MatchSession, ReturnToMapSelectEvent, StartMapMatchEvent, ToastMessage,
     handle_pause_and_shortcuts, player_look, player_move, spawn_player,
 };
+use texture_mipmaps::generate_loaded_texture_mipmaps;
 use weapon::{
     WeaponCatalog, animate_weapon_viewmodel, attach_weapon_articulated_parts,
     handle_weapon_fire_and_reload, sync_equipped_weapon_skin, update_projectiles,
@@ -154,6 +159,9 @@ fn main() {
                     evaluate_match_rules,
                     update_effects,
                     animate_arena_scenery,
+                    animate_garden,
+                    animate_village,
+                    generate_loaded_texture_mipmaps,
                     update_hud_gameplay,
                     update_hud_vitals,
                     update_hud_overlays,

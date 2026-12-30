@@ -12,6 +12,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 
+use crate::garden_scenery;
 use crate::map::{AabbObstacle, MapEntity};
 
 /// Configuration optionnelle d'un dôme de ciel atmosphérique HD et de la brume de perspective.
@@ -37,6 +38,15 @@ pub struct SkyConfig {
     pub sun_illuminance: f32,
     #[serde(default = "default_cirrus_intensity")]
     pub cirrus_intensity: f32,
+    /// Couverture de cumulus volumétriques (0 = aucun, 1 = ciel très chargé).
+    #[serde(default)]
+    pub cumulus_coverage: f32,
+    /// Choisit une autre formation nuageuse.
+    #[serde(default)]
+    pub cloud_seed: u32,
+    /// Gain de luminosité du ciel, compensant l'assombrissement du tonemapping.
+    #[serde(default = "default_sky_gain")]
+    pub sky_gain: f32,
     #[serde(default = "default_true")]
     pub sun_halo: bool,
     #[serde(default)]
@@ -152,6 +162,13 @@ impl ProceduralSceneryCache {
                 .insert("ice_glaze_diff".to_string(), images.add(diff));
             self.textures
                 .insert("ice_glaze_nor".to_string(), images.add(nor));
+        } else if let Some((prefix, (diff, nor, arm))) = garden_scenery::generate_pbr_set(name) {
+            self.insert_pbr_triplet(prefix, diff, nor, arm, images);
+        } else if let Some((prefix, (diff, nor))) = garden_scenery::generate_cutout_set(name) {
+            self.textures
+                .insert(format!("{prefix}_diff"), images.add(diff));
+            self.textures
+                .insert(format!("{prefix}_nor"), images.add(nor));
         }
 
         self.textures.get(name).cloned()
@@ -163,11 +180,18 @@ impl ProceduralSceneryCache {
         images: &mut Assets<Image>,
     ) -> Handle<Image> {
         let key = format!(
-            "sky_{:.0}_{:.0}_{:.2}_{}",
+            "sky_{:.0}_{:.0}_{:.2}_{}_{:?}",
             sky.sun_azimuth_deg,
             sky.sun_elevation_deg,
             sky.cirrus_intensity,
-            sky.sun_halo as u8
+            sky.sun_halo as u8,
+            [
+                sky.zenith_color,
+                sky.mid_sky_color,
+                sky.horizon_color,
+                sky.alpenglow_color,
+                sky.sun_color,
+            ]
         );
         if let Some(h) = self.textures.get(&key) {
             return h.clone();
@@ -176,6 +200,25 @@ impl ProceduralSceneryCache {
         let handle = images.add(img);
         self.textures.insert(key, handle.clone());
         handle
+    }
+
+    pub fn get_or_build_cumulus_texture(
+        &mut self,
+        sky: &SkyConfig,
+        images: &mut Assets<Image>,
+    ) -> Handle<Image> {
+        let key = format!(
+            "cumulus_{}_{:.0}_{:.0}_{:.2}_{:?}",
+            sky.cloud_seed,
+            sky.sun_azimuth_deg,
+            sky.sun_elevation_deg,
+            sky.cumulus_coverage,
+            [sky.horizon_color, sky.sun_color]
+        );
+        self.textures
+            .entry(key)
+            .or_insert_with(|| images.add(garden_scenery::generate_cumulus_texture(sky)))
+            .clone()
     }
 
     fn insert_pbr_triplet(
@@ -222,7 +265,7 @@ fn hash2_periodic(ix: i32, iy: i32, px: i32, py: i32, seed: u32) -> f32 {
 }
 
 #[inline]
-fn hash3(ix: i32, iy: i32, iz: i32, seed: u32) -> f32 {
+pub(crate) fn hash3(ix: i32, iy: i32, iz: i32, seed: u32) -> f32 {
     let h = hash_u32(
         (ix as u32)
             .wrapping_mul(374_761_393)
@@ -234,7 +277,7 @@ fn hash3(ix: i32, iy: i32, iz: i32, seed: u32) -> f32 {
 }
 
 #[inline]
-fn smoothstep(t: f32) -> f32 {
+pub(crate) fn smoothstep(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
@@ -244,7 +287,7 @@ fn quintic(t: f32) -> f32 {
 }
 
 /// Bruit de valeur 2D périodique sur `[0, 1) x [0, 1)` avec fréquences entières `(freq_x, freq_y)`.
-fn periodic_value_noise(u: f32, v: f32, freq_x: i32, freq_y: i32, seed: u32) -> f32 {
+pub(crate) fn periodic_value_noise(u: f32, v: f32, freq_x: i32, freq_y: i32, seed: u32) -> f32 {
     let x = u * freq_x as f32;
     let y = v * freq_y as f32;
     let ix = x.floor() as i32;
@@ -262,7 +305,7 @@ fn periodic_value_noise(u: f32, v: f32, freq_x: i32, freq_y: i32, seed: u32) -> 
     a + (b - a) * fy
 }
 
-fn periodic_fbm(u: f32, v: f32, base_freq: i32, octaves: u32, seed: u32) -> f32 {
+pub(crate) fn periodic_fbm(u: f32, v: f32, base_freq: i32, octaves: u32, seed: u32) -> f32 {
     let mut sum = 0.0;
     let mut amp = 0.5;
     let mut norm = 0.0;
@@ -276,7 +319,7 @@ fn periodic_fbm(u: f32, v: f32, base_freq: i32, octaves: u32, seed: u32) -> f32 
     sum / norm.max(1e-5)
 }
 
-fn periodic_ridged_fbm(u: f32, v: f32, base_freq: i32, octaves: u32, seed: u32) -> f32 {
+pub(crate) fn periodic_ridged_fbm(u: f32, v: f32, base_freq: i32, octaves: u32, seed: u32) -> f32 {
     let mut sum = 0.0;
     let mut amp = 0.5;
     let mut norm = 0.0;
@@ -293,7 +336,7 @@ fn periodic_ridged_fbm(u: f32, v: f32, base_freq: i32, octaves: u32, seed: u32) 
 }
 
 /// Distance cellulaire de Voronoï périodique retournant `(f1, f2 - f1, cell_id_random)`.
-fn periodic_voronoi(u: f32, v: f32, cells: i32, seed: u32) -> (f32, f32, f32) {
+pub(crate) fn periodic_voronoi(u: f32, v: f32, cells: i32, seed: u32) -> (f32, f32, f32) {
     let x = u * cells as f32;
     let y = v * cells as f32;
     let ix = x.floor() as i32;
@@ -351,7 +394,7 @@ fn value_noise_3d(p: Vec3, seed: u32) -> f32 {
     y0 + (y1 - y0) * fz
 }
 
-fn fbm_3d(mut p: Vec3, octaves: u32, seed: u32) -> f32 {
+pub(crate) fn fbm_3d(mut p: Vec3, octaves: u32, seed: u32) -> f32 {
     let mut sum = 0.0;
     let mut amp = 0.5;
     let mut norm = 0.0;
@@ -365,7 +408,7 @@ fn fbm_3d(mut p: Vec3, octaves: u32, seed: u32) -> f32 {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum MipKind {
+pub(crate) enum MipKind {
     Color,
     FoliageAlpha,
     NormalMap,
@@ -373,7 +416,7 @@ enum MipKind {
 
 /// Construit une `Image` Bevy dotée d'une chaîne complète de mipmaps (jusqu'à 1x1)
 /// et d'un filtrage trilinéaire + anisotrope 16x pour des textures ultra-fines sans scintillement.
-fn build_mipmapped_rgba_image(
+pub(crate) fn build_mipmapped_rgba_image(
     width: u32,
     height: u32,
     base_pixels: Vec<u8>,
@@ -513,7 +556,7 @@ fn build_mipmapped_rgba_image(
 }
 
 /// Convertit une carte de hauteur périodique `heights[y * size + x]` en normal map OpenGL `Rgba8Unorm`.
-fn heightfield_to_normal_image(heights: &[f32], size: usize, strength: f32, repeat: bool) -> Image {
+pub(crate) fn heightfield_to_normal_image(heights: &[f32], size: usize, strength: f32, repeat: bool) -> Image {
     let mut pixels = vec![0u8; size * size * 4];
     for y in 0..size {
         let ym = if repeat {
@@ -1478,7 +1521,7 @@ pub fn build_inverted_skydome_mesh(radius: f32) -> Mesh {
 // 4. Maillages 3D organiques réalistes (Pics alpins, Rochers, Congères, Sapins)
 // ============================================================================
 
-fn finalize_smooth_mesh(
+pub(crate) fn finalize_smooth_mesh(
     positions: Vec<[f32; 3]>,
     uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
@@ -1955,7 +1998,7 @@ fn build_organic_snow_patch_mesh(variant: u32, uv_tile_meters: f32) -> Mesh {
 
 /// Touffe 3D multi-plans incurvés pour taillis givrés (`is_thicket = true`) ou herbes enneigées.
 /// Les normales pointent en dôme vers le haut/extérieur pour un éclairage uniforme sans pli noir.
-fn build_botanical_tuft_mesh(planes: usize, width: f32, height: f32, arch: f32) -> Mesh {
+pub(crate) fn build_botanical_tuft_mesh(planes: usize, width: f32, height: f32, arch: f32) -> Mesh {
     let segs_y = 3usize;
     let mut positions = Vec::with_capacity(planes * (segs_y + 1) * 2);
     let mut normals = Vec::with_capacity(planes * (segs_y + 1) * 2);
@@ -2049,7 +2092,7 @@ fn build_ice_glaze_quad_mesh(radius: f32) -> Mesh {
 }
 
 #[derive(Clone, Copy)]
-enum PlacementZone {
+pub(crate) enum PlacementZone {
     /// Plaques de neige : peuvent effleurer les bords des routes mais pas les bâtiments ni la place.
     SnowPatch,
     /// Plaques de verglas : autorisées près des routes, clairières et abords de la place.
@@ -2058,7 +2101,7 @@ enum PlacementZone {
     NaturalFoliage,
 }
 
-fn find_valid_scatter_pos(
+pub(crate) fn find_valid_scatter_pos(
     rng: &mut impl Rng,
     half_size: f32,
     wall_thickness: f32,
@@ -2508,7 +2551,7 @@ pub fn apply_map_sky_and_atmosphere(
         let sky_tex = cache.get_or_build_sky_texture(sky, images);
         let sky_mesh = meshes.add(build_inverted_skydome_mesh(540.0));
         let sky_mat = materials.add(StandardMaterial {
-            base_color: Color::WHITE,
+            base_color: Color::linear_rgb(sky.sky_gain, sky.sky_gain, sky.sky_gain),
             base_color_texture: Some(sky_tex),
             unlit: true,
             fog_enabled: false,
@@ -2523,6 +2566,10 @@ pub fn apply_map_sky_and_atmosphere(
             NotShadowReceiver,
             MapEntity,
         ));
+        if sky.cumulus_coverage > 0.0 {
+            let clouds = cache.get_or_build_cumulus_texture(sky, images);
+            garden_scenery::spawn_cloud_layer(commands, meshes, materials, clouds, sky.sky_gain);
+        }
 
         for cam_entity in cameras.iter() {
             if sky.fog_enabled {
@@ -2550,7 +2597,7 @@ pub fn apply_map_sky_and_atmosphere(
             }
         }
     } else {
-        // Restaure l'éclairage solaire par défaut pour les autres cartes (Cour Chromatique, Rustik)
+        // Restaure l'éclairage solaire par défaut pour les cartes sans [environment.sky] (Rustik)
         for (mut light, mut tf) in suns.iter_mut() {
             light.color = Color::srgb(1.0, 0.97, 0.90);
             light.illuminance = 13_500.0;
@@ -2591,6 +2638,9 @@ fn default_sun_illuminance() -> f32 {
 }
 fn default_cirrus_intensity() -> f32 {
     0.72
+}
+fn default_sky_gain() -> f32 {
+    1.0
 }
 fn default_fog_color() -> [f32; 4] {
     [0.78, 0.88, 0.97, 0.88]

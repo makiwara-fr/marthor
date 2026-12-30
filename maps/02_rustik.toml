@@ -6,7 +6,7 @@
 
 id = "rustik"
 name = "Rustik"
-description = "Bourg fortifié médiéval réaliste de 128m x 128m : place de la statue gothique, donjon nord, marché couvert, maisons à colombages, remparts et tours de guet."
+description = "Bourg fortifié médiéval réaliste de 128m x 128m : place de la statue gothique, donjon nord, marché couvert, maisons à colombages, remparts et tours de guet, sous un ciel d'automne en fin d'après-midi."
 
 # Durée de la partie en secondes (4 minutes = 240 secondes)
 duration_secs = 240.0
@@ -52,8 +52,8 @@ pad_radius = 2.8
 half_size = 64.0
 tile_size = 8.0
 sky_color = [0.58, 0.72, 0.86]
-ambient_color = [0.98, 0.92, 0.84]
-ambient_brightness = 540.0
+ambient_color = [0.88, 0.93, 1.0]
+ambient_brightness = 950.0
 floor_center_radius = 15.0
 floor_road_half_width = 5.5
 floor_material_a = "grass_cobble"
@@ -66,14 +66,69 @@ wall_material = "rampart_stone"
 wall_trim_material = "castle_brick"
 spawn_pad_medieval = true
 
-# Nuages lointains dérivant au-dessus du bourg médiéval
-clouds = [
-    [-48.0, 30.0, -40.0, 6.5, 0.75],
-    [26.0, 34.0, -46.0, 7.8, 0.55],
-    [50.0, 31.5, 18.0, 7.0, 0.65],
-    [-36.0, 36.0, 42.0, 8.2, 0.45],
-    [4.0, 38.0, -8.0, 6.2, 0.80],
-    [-54.0, 33.0, 12.0, 6.8, 0.60],
+# Fin d'après-midi d'automne : soleil bas et doré, cumulus et brume légère
+[environment.sky]
+zenith_color = [0.17, 0.33, 0.62]
+mid_sky_color = [0.44, 0.62, 0.84]
+horizon_color = [0.88, 0.85, 0.80]
+alpenglow_color = [1.00, 0.82, 0.58]
+sun_azimuth_deg = 242.0
+sun_elevation_deg = 30.0
+sun_color = [1.0, 0.90, 0.75]
+sun_illuminance = 14000.0
+cirrus_intensity = 0.45
+cumulus_coverage = 0.46
+cloud_seed = 5
+sky_gain = 1.20
+sun_halo = false
+fog_enabled = true
+fog_color = [0.84, 0.81, 0.77, 0.90]
+fog_sun_color = [1.0, 0.86, 0.62, 0.45]
+fog_start = 80.0
+fog_end = 560.0
+
+# Éléments décoratifs replacés aléatoirement à chaque partie (sans collision)
+[environment.garden]
+palette = "autumn"
+grass_tufts = 700
+wildflowers = 160
+shrubs = 46
+pebbles = 110
+moss_patches = 220
+leaf_litter = 130
+wall_vines = 44
+house_ivy = 16
+trees = 110
+hills = 18
+petals = 150
+birds = 12
+# Sommets des cheminées qui fument
+chimneys = [
+    [-39.2, 10.5, -24.0],
+    [38.0, 9.7, 27.0],
+    [47.0, 9.0, 47.5],
+    [-37.5, 9.4, 27.5],
+]
+# Bannières : [x, y du haut, z, orientation]
+banners = [
+    [-42.0, 6.3, -61.5, 0.0],
+    [-42.0, 6.3, 61.5, 180.0],
+    [-61.5, 6.3, -42.0, 90.0],
+    [61.5, 6.3, -42.0, -90.0],
+    [-24.0, 6.3, -61.5, 0.0],
+    [-24.0, 6.3, 61.5, 180.0],
+    [-61.5, 6.3, -24.0, 90.0],
+    [61.5, 6.3, -24.0, -90.0],
+    [24.0, 6.3, -61.5, 0.0],
+    [24.0, 6.3, 61.5, 180.0],
+    [-61.5, 6.3, 24.0, 90.0],
+    [61.5, 6.3, 24.0, -90.0],
+    [42.0, 6.3, -61.5, 0.0],
+    [42.0, 6.3, 61.5, 180.0],
+    [-61.5, 6.3, 42.0, 90.0],
+    [61.5, 6.3, 42.0, -90.0],
+    [-11.0, 11.5, -44.7, 0.0],
+    [11.0, 11.5, -44.7, 0.0],
 ]
 
 # ==============================================================================
@@ -84,21 +139,21 @@ base_color_texture = "textures/medieval/cobblestone_floor_02/diff.jpg"
 normal_map_texture = "textures/medieval/cobblestone_floor_02/nor_gl.jpg"
 arm_texture = "textures/medieval/cobblestone_floor_02/arm.jpg"
 color = [0.96, 0.94, 0.90]
-uv_tile_meters = 3.2
+uv_tile_meters = 4.0  # sous-multiple de tile_size : raccords invisibles
 
 [environment.materials.grass_cobble]
 base_color_texture = "textures/medieval/grassy_cobblestone/diff.jpg"
 normal_map_texture = "textures/medieval/grassy_cobblestone/nor_gl.jpg"
 arm_texture = "textures/medieval/grassy_cobblestone/arm.jpg"
 color = [0.92, 0.95, 0.88]
-uv_tile_meters = 3.6
+uv_tile_meters = 4.0  # sous-multiple de tile_size : raccords invisibles
 
 [environment.materials.plaza_stone]
 base_color_texture = "textures/medieval/monastery_stone_floor/diff.jpg"
 normal_map_texture = "textures/medieval/monastery_stone_floor/nor_gl.jpg"
 arm_texture = "textures/medieval/monastery_stone_floor/arm.jpg"
 color = [0.98, 0.95, 0.90]
-uv_tile_meters = 3.0
+uv_tile_meters = 2.6666667  # sous-multiple de tile_size : raccords invisibles
 
 [environment.materials.rampart_stone]
 base_color_texture = "textures/medieval/rustic_stone_wall/diff.jpg"
@@ -115,10 +170,10 @@ color = [0.95, 0.92, 0.88]
 uv_tile_meters = 2.8
 
 [environment.materials.plaster_wall]
-base_color_texture = "textures/medieval/plastered_stone_wall/diff.jpg"
-normal_map_texture = "textures/medieval/plastered_stone_wall/nor_gl.jpg"
-arm_texture = "textures/medieval/plastered_stone_wall/arm.jpg"
-color = [0.98, 0.94, 0.86]
+base_color_texture = "procedural:stucco_diff"
+normal_map_texture = "procedural:stucco_nor"
+arm_texture = "procedural:stucco_arm"
+color = [0.93, 0.86, 0.72]
 uv_tile_meters = 3.0
 
 [environment.materials.timber]
@@ -270,6 +325,7 @@ center = [0.00, 5.50, -48.00]
 size = [18.00, 11.00, 12.00]
 material = "castle_brick"
 trim_material = "rampart_stone"
+facade = { material = "timber", door_base = 1.6 }
 
 [[environment.obstacles]]
 center = [0.00, 13.20, -48.00]
@@ -385,6 +441,7 @@ center = [-34.00, 2.75, -26.00]
 size = [12.00, 5.50, 9.00]
 material = "plaster_wall"
 trim_material = "timber"
+facade = { material = "timber", framing = true }
 
 [[environment.obstacles]]
 center = [-34.00, 7.20, -26.00]
@@ -435,6 +492,7 @@ center = [-34.00, 2.60, 26.00]
 size = [11.50, 5.20, 9.00]
 material = "plaster_wall"
 trim_material = "timber"
+facade = { material = "timber", framing = true }
 
 [[environment.obstacles]]
 center = [-34.00, 6.85, 26.00]
@@ -466,6 +524,7 @@ center = [34.00, 3.10, -26.00]
 size = [12.50, 6.20, 10.00]
 material = "castle_brick"
 trim_material = "rampart_stone"
+facade = { material = "timber" }
 
 [[environment.obstacles]]
 center = [34.00, 8.10, -26.00]
@@ -502,6 +561,7 @@ center = [34.00, 2.70, 25.00]
 size = [12.00, 5.40, 9.00]
 material = "plaster_wall"
 trim_material = "timber"
+facade = { material = "timber", framing = true }
 
 [[environment.obstacles]]
 center = [34.00, 7.05, 25.00]
@@ -533,6 +593,7 @@ center = [-46.00, 2.40, -46.00]
 size = [9.50, 4.80, 8.00]
 material = "plaster_wall"
 trim_material = "timber"
+facade = { material = "timber", framing = true }
 
 [[environment.obstacles]]
 center = [-46.00, 6.20, -46.00]
@@ -547,6 +608,7 @@ center = [46.00, 2.40, -46.00]
 size = [9.50, 4.80, 8.00]
 material = "plaster_wall"
 trim_material = "timber"
+facade = { material = "timber", framing = true }
 
 [[environment.obstacles]]
 center = [46.00, 6.20, -46.00]
@@ -561,6 +623,7 @@ center = [-44.00, 2.50, 46.00]
 size = [10.00, 5.00, 8.50]
 material = "castle_brick"
 trim_material = "timber"
+facade = { material = "timber" }
 
 [[environment.obstacles]]
 center = [-44.00, 6.50, 46.00]
@@ -575,6 +638,7 @@ center = [44.00, 2.50, 46.00]
 size = [10.00, 5.00, 8.50]
 material = "plaster_wall"
 trim_material = "timber"
+facade = { material = "timber", framing = true }
 
 [[environment.obstacles]]
 center = [44.00, 6.50, 46.00]
@@ -755,6 +819,28 @@ collidable = false
 center = [62.50, 3.40, 42.00]
 size = [2.00, 6.80, 2.40]
 material = "castle_brick"
+collidable = false
+
+# Cheminées des maisons
+[[environment.obstacles]]
+center = [38.00, 7.60, 27.00]
+size = [1.20, 4.00, 1.20]
+material = "castle_brick"
+trim_material = "rampart_stone"
+collidable = false
+
+[[environment.obstacles]]
+center = [47.00, 7.00, 47.50]
+size = [1.10, 3.80, 1.10]
+material = "castle_brick"
+trim_material = "rampart_stone"
+collidable = false
+
+[[environment.obstacles]]
+center = [-37.50, 7.30, 27.50]
+size = [1.10, 4.00, 1.10]
+material = "castle_brick"
+trim_material = "rampart_stone"
 collidable = false
 
 # ==============================================================================

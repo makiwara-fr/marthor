@@ -4,7 +4,7 @@
 
 [general]
 # Langue de l'interface : "auto" (locale de l'ordinateur ; anglais si non prise en charge),
-# "en", "fr" ou tout fichier présent dans locales/ (ex. locales/de.toml).
+# "en", "fr", "de", "es", "pt", "zh" ("cn"), "ja" ("jp") ou tout fichier présent dans locales/.
 language = "auto"
 
 [video]

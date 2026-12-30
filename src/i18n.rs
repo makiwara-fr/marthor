@@ -17,6 +17,11 @@ pub const FALLBACK_LANGUAGE: &str = "en";
 const EMBEDDED_LOCALES: &[(&str, &str)] = &[
     ("en", include_str!("../locales/en.toml")),
     ("fr", include_str!("../locales/fr.toml")),
+    ("de", include_str!("../locales/de.toml")),
+    ("es", include_str!("../locales/es.toml")),
+    ("pt", include_str!("../locales/pt.toml")),
+    ("zh", include_str!("../locales/zh.toml")),
+    ("ja", include_str!("../locales/ja.toml")),
 ];
 
 /// Locale de l'ordinateur : langue ISO 639-1 en minuscules + région ISO 3166 en majuscules.
@@ -72,7 +77,11 @@ impl Translations {
             let locale = detect_system_locale();
             pick_language(&locale, &available)
         } else {
-            let short = requested.split(['-', '_']).next().unwrap_or("").to_string();
+            let short = match requested.split(['-', '_']).next().unwrap_or("") {
+                "cn" => "zh".to_string(),
+                "jp" => "ja".to_string(),
+                other => other.to_string(),
+            };
             if available.contains(&short) {
                 short
             } else {
@@ -309,16 +318,53 @@ mod tests {
         assert_eq!(keyboard_layout_for(&SystemLocale::default()), "qwerty");
     }
 
+    fn extract_placeholders(text: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        let mut rest = text;
+        while let Some(start) = rest.find('{') {
+            rest = &rest[start + 1..];
+            if let Some(end) = rest.find('}') {
+                out.push(&rest[..end]);
+                rest = &rest[end + 1..];
+            } else {
+                break;
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     #[test]
     fn locale_files_share_the_same_keys() {
         let en = load_language("en");
-        let fr = load_language("fr");
-        for key in en.keys() {
-            assert!(fr.contains_key(key), "clé manquante dans fr.toml : {key}");
+        for &(lang, _) in EMBEDDED_LOCALES {
+            if lang == "en" {
+                continue;
+            }
+            let loc = load_language(lang);
+            for (key, en_val) in &en {
+                let loc_val = loc
+                    .get(key)
+                    .unwrap_or_else(|| panic!("clé manquante dans {lang}.toml : {key}"));
+                assert_eq!(
+                    extract_placeholders(loc_val),
+                    extract_placeholders(en_val),
+                    "placeholders divergents dans {lang}.toml pour la clé {key}"
+                );
+            }
+            for key in loc.keys() {
+                assert!(en.contains_key(key), "clé en trop dans {lang}.toml : {key}");
+            }
         }
-        for key in fr.keys() {
-            assert!(en.contains_key(key), "clé manquante dans en.toml : {key}");
-        }
+    }
+
+    #[test]
+    fn language_aliases_resolve_to_iso_codes() {
+        assert_eq!(Translations::load("cn").language, "zh");
+        assert_eq!(Translations::load("jp").language, "ja");
+        assert_eq!(Translations::load("zh_CN").language, "zh");
+        assert_eq!(Translations::load("ja-JP").language, "ja");
     }
 
     #[test]

@@ -125,15 +125,15 @@ faible = "Low"
 # Names and descriptions of maps (maps/*.toml) and weapons (weapons/*.toml), by id
 [map.cour_chromatique]
 name = "Chromatic Courtyard"
-description = "Sunlit 64m x 64m arena with a central bandstand, flowered walls, blossoming trees and a cumulus sky."
+description = "Colorful sunlit 64m x 64m arena."
 
 [map.rustik]
 name = "Rustik"
-description = "Realistic 128m x 128m fortified medieval town: gothic statue square, north keep, covered market, half-timbered houses, ramparts and watchtowers, under a late-afternoon autumn sky."
+description = "Realistic 128m x 128m fortified medieval town"
 
 [map.pic_du_givre]
 name = "Frost Peak"
-description = "HD snowy alpine resort of 144m x 144m ringed by rocky peaks: atmospheric sky and sun halo, fine PBR textures, frosted thickets, snow-covered grass and random snow patches."
+description = "HD snowy alpine resort of 144m x 144m ringed by rocky peaks"
 
 [weapon.fusil_chromatique]
 name = "Chromatic Rifle"

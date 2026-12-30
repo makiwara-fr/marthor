@@ -1,0 +1,140 @@
+# ==============================================================================
+# Marthor - Textos en español
+# ==============================================================================
+# Los parámetros se escriben {nombre}. Toda clave presente aquí debe existir
+# en en.toml (el inglés es el idioma de respaldo).
+
+[window]
+title = "Marthor — FPS Colorido ({resolution})"
+
+[console]
+banner = "=== Marthor ===\n  Idioma  : {language}\n  Vídeo   : {resolution} ({window_mode})\n  Teclado : {layout} (modo {input_mode})\n  Mapas   : {maps} disponible(s) en maps/\n  Armas   : {weapons} disponible(s) en weapons/\n  Configs : config/controls.toml & config/video_audio.toml"
+
+[layout]
+custom = "Personalizado"
+yes = "Sí"
+no = "No"
+
+[input_mode]
+physical = "Físico (estándar internacional W3C/scancodes)"
+logical = "Lógico (distribución del sistema)"
+
+[gamemode]
+label = "Modo de juego:"
+battle_royale = "Battle Royale"
+freeze_tag = "Congelados"
+
+[hud]
+timer = "Mapa: {map}   |   Tiempo: {time}"
+score = "Bajas Equipo: {team}  vs  Enemigos: {enemy}   |   Orcos restantes: {left} / {total}"
+tag_score = "Puntos Equipo: {team}  vs  Rivales: {enemy}   |   Activos: {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+frozen_banner = "¡ESTÁS CONGELADO! Un compañero debe dispararte para descongelarte"
+health = "SALUD"
+weapon_stats = "Potencia {power}  •  Cadencia {rate}  •  Precisión {accuracy}{sight}{crouch}"
+sight_active = "  •  RED DOT"
+sight_hint = "  •  Clic derecho: Red Dot"
+crouched = "  •  AGACHADO (+30%)"
+reload_hint = "[{key}]  RECARGAR"
+reloading = "RECARGANDO  {percent} %"
+audio_muted = "Sonido: SILENCIADO"
+audio_on = "Sonido: ON"
+audio_auto = "Sonido: AUTO"
+
+[hit]
+head = "¡CABEZA!  -100% PV"
+body = "{zone}  -{damage} PV"
+other = "{zone}  -{damage} PV (20%)"
+
+[zone]
+head = "CABEZA"
+body = "CUERPO"
+other = "EXTREMIDAD"
+
+[mapselect]
+title = "MARTHOR — SELECCIÓN DE MAPA"
+objective = "Objetivo: ¡elimina a todos los Orcos antes de que se acabe el tiempo!\nSi el tiempo se agota, tu equipo gana si tiene más bajas que los enemigos."
+objective_tag = "Modo Congelados (2 equipos): reduce los PV de un enemigo a 0 para congelarlo en azul (+1 punto y botín al lado)!\nDispara a un compañero congelado para descongelarlo (marcador sin cambios). ¡Gana congelando a todo el equipo rival o por puntos!"
+launch = "INICIAR MAPA SELECCIONADO (ENTER)"
+card_title = "{index}. {name}   [Duración: {duration}  •  {enemies} enemigos]"
+card_title_tag = "{index}. {name}   [Duración: {duration}  •  {team_size} vs {team_size}]"
+card_details = "Entorno: {size}m × {size}m ({obstacles} obstáculos)  |  {spawns} puntos de aparición enemigos  |  Haz clic para jugar"
+
+[controls]
+short = "Controles: {move_keys} ({layout})  |  Saltar: {jump}  |  Agacharse: {crouch}  |  Disparar: Clic {fire}  |  Apuntar: Clic {aim}  |  Arma: 1-2 / Rueda  |  Recargar: {reload}  |  Vídeo: {video}"
+summary = "Teclado ({layout}): {move_keys}  |  Flechas: {arrows}  |  Modo: {mode}\nSaltar: {jump}  |  Esprintar: {sprint}  |  Agacharse: {crouch} (+30% precisión)  |  Disparar: Clic {fire}  |  Mira Red Dot: Clic {aim}  |  Arma: 1-2 / Rueda  |  Recargar: {reload}\nPausa: {pause}  |  Sonido: {mute}  |  Pantalla completa: F11  |  Recargar TOML: {reload_config}\nVídeo: {video}"
+
+[pause]
+title = "PAUSA"
+subtitle = "Mapa: {map}  |  Tiempo restante: {time}\nBajas Equipo: {team} — Bajas Enemigos: {enemy}  |  Orcos restantes: {left} / {total}"
+tag_subtitle = "Modo Congelados  |  Mapa: {map}  |  Tiempo restante: {time}\nPuntos Equipo: {team} — Puntos Rivales: {enemy}  |  Activos: {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+resume = "REANUDAR (ENTER)"
+replay = "REPETIR ESTE MAPA (ENTER)"
+change_map = "ELEGIR UN MAPA (TAB)"
+
+[outcome]
+victory = "¡VICTORIA!"
+defeat = "¡DERROTA!"
+draw = "¡EMPATE!"
+victory_all_eliminated = "¡Todos los enemigos del mapa han sido eliminados!"
+victory_all_enemies_frozen = "¡Todo el equipo rival ha sido congelado!"
+defeat_all_allies_frozen = "¡Todo tu equipo ha sido congelado!"
+victory_by_score = "Tiempo agotado — ¡Tu equipo tiene más bajas que los enemigos!"
+defeat_by_score = "Tiempo agotado — Tu equipo no tiene más bajas que los enemigos."
+tag_victory_by_score = "Tiempo agotado — ¡Tu equipo gana por puntos!"
+tag_defeat_by_score = "Tiempo agotado — El equipo rival gana por puntos."
+draw_by_score = "Tiempo agotado — ¡Empate perfecto en el marcador!"
+summary = "{reason}\nMapa: {map}  |  Bajas Equipo: {team} — Bajas Enemigos: {enemy}  |  Orcos restantes: {left} / {total}  |  Duración: {duration}"
+tag_summary = "{reason}\nMapa: {map}  |  Puntos Equipo: {team} — Puntos Rivales: {enemy}  |  Activos: {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}  |  Duración: {duration}"
+
+[loading]
+title = "CARGANDO RECURSOS GRÁFICOS"
+map_subtitle = "Preparando «{map}»…"
+stage_geometry = "Construyendo el entorno 3D…"
+stage_assets = "Cargando modelos 3D y texturas ({loaded} / {total})…"
+stage_mipmaps = "Optimizando texturas y mipmaps ({loaded} / {total})…"
+stage_scenes = "Inicializando personajes y animaciones…"
+stage_warmup = "Precalentando el renderizado GPU…"
+percent = "{percent} %"
+
+[toast]
+sound_off = "Sonido desactivado (M para reactivar)"
+sound_on = "¡Sonido activado!"
+config_reloaded = "Config TOML recargada: {layout} | {video}"
+map_started = "Mapa «{map}» — ¡Elimina a los {enemies} Orcos en {duration}!"
+map_started_tag = "Modo Congelados en «{map}» ({team_size} vs {team_size}) — ¡Congela al equipo rival en {duration}!"
+enemy_frozen = "¡Enemigo congelado! (+1 punto • Marcador: {team} - {enemy})"
+ally_unfrozen = "¡Compañero descongelado! (Marcador sin cambios: {team} - {enemy})"
+player_frozen = "¡Estás congelado! Espera a que un compañero te dispare..."
+player_unfrozen = "¡Descongelado por un compañero! ¡De vuelta al combate!"
+respawn = "¡PV a 0! Reaparición en el punto del equipo — Bajas: Equipo {team} / Enemigos {enemy}"
+weapon_equipped = "Arma equipada: {weapon}{hint}"
+weapon_ads_hint = "  [Clic derecho: Mira Red Dot]"
+weapon_new = "¡Nueva arma equipada: {weapon}!"
+weapon_picked = "Arma recogida: {weapon} (¡cargador lleno!)"
+
+[rating]
+forte = "Fuerte"
+moyenne = "Media"
+bonne = "Buena"
+excellente = "Excelente"
+faible = "Baja"
+
+[map.cour_chromatique]
+name = "Patio Cromático"
+description = "Arena colorida y soleada de 64m x 64m."
+
+[map.rustik]
+name = "Rustik"
+description = "Villa medieval fortificada realista de 128m x 128m"
+
+[map.pic_du_givre]
+name = "Pico de la Escarcha"
+description = "Estación alpina nevada HD de 144m x 144m rodeada de picos rocosos"
+
+[weapon.fusil_chromatique]
+name = "Rifle Cromático"
+description = "El rifle cromático versátil: potente, preciso y equipado con un cargador de 25 orbes."
+
+[weapon.hk416f]
+name = "HK416F"
+description = "Rifle de asalto HK416F equipado con mira de punto rojo (Red Dot) y cargador STANAG de 30 balas. Muy preciso apuntando con Red Dot, pero su precisión disminuye si la cadencia de fuego sostenida es demasiado alta."

@@ -1,0 +1,140 @@
+# ==============================================================================
+# Marthor - Deutsche Texte
+# ==============================================================================
+# Platzhalter haben die Form {name}. Jeder hier vorhandene Schlüssel muss auch
+# in en.toml existieren (Englisch ist die Fallback-Sprache).
+
+[window]
+title = "Marthor — Farbenfroher FPS ({resolution})"
+
+[console]
+banner = "=== Marthor ===\n  Sprache  : {language}\n  Video    : {resolution} ({window_mode})\n  Tastatur : {layout} (Modus {input_mode})\n  Karten   : {maps} verfügbar in maps/\n  Waffen   : {weapons} verfügbar in weapons/\n  Configs  : config/controls.toml & config/video_audio.toml"
+
+[layout]
+custom = "Benutzerdefiniert"
+yes = "Ja"
+no = "Nein"
+
+[input_mode]
+physical = "Physisch (internationaler W3C-Standard / Scancodes)"
+logical = "Logisch (Systembelegung)"
+
+[gamemode]
+label = "Spielmodus:"
+battle_royale = "Battle Royale"
+freeze_tag = "Freeze Tag"
+
+[hud]
+timer = "Karte: {map}   |   Timer: {time}"
+score = "Team-Kills: {team}  vs  Gegner: {enemy}   |   Verbleibende Orks: {left} / {total}"
+tag_score = "Teampunkte: {team}  vs  Gegner: {enemy}   |   Aktiv: {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+frozen_banner = "DU BIST EINGEFROREN! Ein Teammitglied muss auf dich schießen, um dich aufzutauen"
+health = "LEBEN"
+weapon_stats = "Kraft {power}  •  Feuerrate {rate}  •  Präzision {accuracy}{sight}{crouch}"
+sight_active = "  •  RED DOT"
+sight_hint = "  •  Rechtsklick: Red Dot"
+crouched = "  •  GEDUCKT (+30%)"
+reload_hint = "[{key}]  NACHLADEN"
+reloading = "NACHLADEN  {percent} %"
+audio_muted = "Ton: STUMM"
+audio_on = "Ton: AN"
+audio_auto = "Ton: AUTO"
+
+[hit]
+head = "KOPF!  -100% LP"
+body = "{zone}  -{damage} LP"
+other = "{zone}  -{damage} LP (20%)"
+
+[zone]
+head = "KOPF"
+body = "KÖRPER"
+other = "GLIEDMASSE"
+
+[mapselect]
+title = "MARTHOR — KARTENAUSWAHL"
+objective = "Ziel: Eliminiere alle Orks, bevor die Zeit abläuft!\nLäuft die Zeit ab, gewinnt dein Team mit mehr Kills als die Gegner."
+objective_tag = "Freeze Tag (2 Teams): Senke die LP eines Gegners auf 0, um ihn blau einzufrieren (+1 Punkt & Beute daneben)!\nSchieße auf ein eingefrorenes Teammitglied, um es aufzutauen (Punktestand unverändert). Gewinne, indem du das gesamte Gegnerteam einfrierst oder nach Punkten!"
+launch = "AUSGEWÄHLTE KARTE STARTEN (ENTER)"
+card_title = "{index}. {name}   [Dauer: {duration}  •  {enemies} Gegner]"
+card_title_tag = "{index}. {name}   [Dauer: {duration}  •  {team_size} vs {team_size}]"
+card_details = "Umgebung: {size}m × {size}m ({obstacles} Hindernisse)  |  {spawns} Gegner-Spawnpunkte  |  Zum Spielen klicken"
+
+[controls]
+short = "Steuerung: {move_keys} ({layout})  |  Springen: {jump}  |  Ducken: {crouch}  |  Feuern: {fire}-Klick  |  Zielen: {aim}-Klick  |  Waffe: 1-2 / Mausrad  |  Nachladen: {reload}  |  Video: {video}"
+summary = "Tastatur ({layout}): {move_keys}  |  Pfeiltasten: {arrows}  |  Modus: {mode}\nSpringen: {jump}  |  Sprinten: {sprint}  |  Ducken: {crouch} (+30% Präzision)  |  Feuern: {fire}-Klick  |  Red-Dot-Visier: {aim}-Klick  |  Waffe: 1-2 / Mausrad  |  Nachladen: {reload}\nPause: {pause}  |  Ton: {mute}  |  Vollbild: F11  |  TOML neu laden: {reload_config}\nVideo: {video}"
+
+[pause]
+title = "PAUSE"
+subtitle = "Karte: {map}  |  Restzeit: {time}\nTeam-Kills: {team} — Gegner-Kills: {enemy}  |  Verbleibende Orks: {left} / {total}"
+tag_subtitle = "Freeze Tag  |  Karte: {map}  |  Restzeit: {time}\nTeampunkte: {team} — Gegnerpunkte: {enemy}  |  Aktiv: {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+resume = "FORTSETZEN (ENTER)"
+replay = "KARTE ERNEUT SPIELEN (ENTER)"
+change_map = "KARTE WÄHLEN (TAB)"
+
+[outcome]
+victory = "SIEG!"
+defeat = "NIEDERLAGE!"
+draw = "UNENTSCHIEDEN!"
+victory_all_eliminated = "Alle Gegner auf der Karte wurden eliminiert!"
+victory_all_enemies_frozen = "Das gesamte gegnerische Team wurde eingefroren!"
+defeat_all_allies_frozen = "Dein gesamtes Team wurde eingefroren!"
+victory_by_score = "Zeit abgelaufen — Dein Team hat mehr Kills als die Gegner!"
+defeat_by_score = "Zeit abgelaufen — Dein Team hat nicht mehr Kills als die Gegner."
+tag_victory_by_score = "Zeit abgelaufen — Dein Team gewinnt nach Punkten!"
+tag_defeat_by_score = "Zeit abgelaufen — Das gegnerische Team gewinnt nach Punkten."
+draw_by_score = "Zeit abgelaufen — Gleichstand nach Punkten!"
+summary = "{reason}\nKarte: {map}  |  Team-Kills: {team} — Gegner-Kills: {enemy}  |  Verbleibende Orks: {left} / {total}  |  Dauer: {duration}"
+tag_summary = "{reason}\nKarte: {map}  |  Teampunkte: {team} — Gegnerpunkte: {enemy}  |  Aktiv: {allies_active}/{allies_total} vs {enemies_active}/{enemies_total}  |  Dauer: {duration}"
+
+[loading]
+title = "GRAFIKELEMENTE WERDEN GELADEN"
+map_subtitle = "Vorbereitung von „{map}“…"
+stage_geometry = "3D-Umgebung wird erstellt…"
+stage_assets = "3D-Modelle und Texturen werden geladen ({loaded} / {total})…"
+stage_mipmaps = "Texturen und Mipmaps werden optimiert ({loaded} / {total})…"
+stage_scenes = "Charaktere und Animationen werden initialisiert…"
+stage_warmup = "GPU-Rendering wird vorgewärmt…"
+percent = "{percent} %"
+
+[toast]
+sound_off = "Ton aus (M zum Aktivieren)"
+sound_on = "Ton an!"
+config_reloaded = "TOML-Konfiguration neu geladen: {layout} | {video}"
+map_started = "Karte „{map}“ — Eliminiere die {enemies} Orks in {duration}!"
+map_started_tag = "Freeze Tag auf „{map}“ ({team_size} vs {team_size}) — Friere das Gegnerteam in {duration} ein!"
+enemy_frozen = "Gegner eingefroren! (+1 Punkt • Stand: {team} - {enemy})"
+ally_unfrozen = "Teammitglied aufgetaut! (Stand unverändert: {team} - {enemy})"
+player_frozen = "Du bist eingefroren! Warte, bis ein Teammitglied auf dich schießt…"
+player_unfrozen = "Von einem Teammitglied aufgetaut! Zurück in den Kampf!"
+respawn = "LP auf 0! Respawn am Teampunkt — Kills: Team {team} / Gegner {enemy}"
+weapon_equipped = "Waffe ausgerüstet: {weapon}{hint}"
+weapon_ads_hint = "  [Rechtsklick: Red-Dot-Visier]"
+weapon_new = "Neue Waffe ausgerüstet: {weapon}!"
+weapon_picked = "Waffe aufgesammelt: {weapon} (volles Magazin!)"
+
+[rating]
+forte = "Stark"
+moyenne = "Mittel"
+bonne = "Gut"
+excellente = "Ausgezeichnet"
+faible = "Schwach"
+
+[map.cour_chromatique]
+name = "Chromatischer Hof"
+description = "Farbenfrohe und sonnige 64m x 64m Arena."
+
+[map.rustik]
+name = "Rustik"
+description = "Realistische befestigte mittelalterliche Stadt von 128m x 128m"
+
+[map.pic_du_givre]
+name = "Frostgipfel"
+description = "Verschneiter HD-Alpenort von 144m x 144m, umgeben von Felsgipfeln"
+
+[weapon.fusil_chromatique]
+name = "Chromatisches Gewehr"
+description = "Das vielseitige chromatische Gewehr: stark, präzise und mit einem Magazin für 25 Kugeln."
+
+[weapon.hk416f]
+name = "HK416F"
+description = "Sturmgewehr HK416F mit Rotpunktvisier (Red Dot) und 30-Schuss-STANAG-Magazin. Sehr präzise im Red-Dot-Visier, aber die Präzision nimmt bei zu hoher Dauerfeuerrate ab."

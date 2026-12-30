@@ -1,0 +1,139 @@
+# ==============================================================================
+# Marthor - 简体中文文本
+# ==============================================================================
+# 占位符格式为 {名称}。此处的每个键都必须存在于 en.toml 中（英语为默认回退语言）。
+
+[window]
+title = "Marthor — 多彩 FPS ({resolution})"
+
+[console]
+banner = "=== Marthor ===\n  语言 : {language}\n  视频 : {resolution} ({window_mode})\n  键盘 : {layout} ({input_mode}模式)\n  地图 : maps/ 中共有 {maps} 张可用\n  武器 : weapons/ 中共有 {weapons} 把可用\n  配置 : config/controls.toml & config/video_audio.toml"
+
+[layout]
+custom = "自定义"
+yes = "是"
+no = "否"
+
+[input_mode]
+physical = "物理模式（W3C 国际标准 / 扫描码）"
+logical = "逻辑模式（系统键盘布局）"
+
+[gamemode]
+label = "游戏模式："
+battle_royale = "大逃杀"
+freeze_tag = "冰冻抓人"
+
+[hud]
+timer = "地图：{map}   |   计时：{time}"
+score = "我方击杀：{team}  vs  敌方：{enemy}   |   剩余兽人：{left} / {total}"
+tag_score = "我方得分：{team}  vs  对手：{enemy}   |   活跃：{allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+frozen_banner = "你已被冻结！需要队友向你射击才能解冻"
+health = "生命值"
+weapon_stats = "威力 {power}  •  射速 {rate}  •  精准度 {accuracy}{sight}{crouch}"
+sight_active = "  •  红点瞄准"
+sight_hint = "  •  右键：红点瞄准"
+crouched = "  •  下蹲 (+30%)"
+reload_hint = "[{key}]  换弹"
+reloading = "换弹中  {percent} %"
+audio_muted = "声音：静音"
+audio_on = "声音：开启"
+audio_auto = "声音：自动"
+
+[hit]
+head = "爆头！ -100% 生命"
+body = "{zone}  -{damage} 生命"
+other = "{zone}  -{damage} 生命 (20%)"
+
+[zone]
+head = "头部"
+body = "躯干"
+other = "四肢"
+
+[mapselect]
+title = "MARTHOR — 选择地图"
+objective = "目标：在时间耗尽前消灭所有兽人！\n如果时间结束，击杀数多于敌方则我方获胜。"
+objective_tag = "冰冻抓人模式（2 支队伍）：将敌人的生命值降至 0 可将其冻结为蓝色（+1 分并在其身旁掉落战利品）！\n射击被冻结的队友可为其解冻（比分不变）。冻结敌方全队或按得分获胜！"
+launch = "启动所选地图 (ENTER)"
+card_title = "{index}. {name}   [时长：{duration}  •  {enemies} 名敌人]"
+card_title_tag = "{index}. {name}   [时长：{duration}  •  {team_size} vs {team_size}]"
+card_details = "场景：{size}m × {size}m（{obstacles} 个障碍物）  |  {spawns} 个敌人出生点  |  点击开始"
+
+[controls]
+short = "控制：{move_keys} ({layout})  |  跳跃：{jump}  |  下蹲：{crouch}  |  射击：{fire}键  |  瞄准：{aim}键  |  武器：1-2 / 滚轮  |  换弹：{reload}  |  视频：{video}"
+summary = "键盘 ({layout})：{move_keys}  |  方向键：{arrows}  |  模式：{mode}\n跳跃：{jump}  |  冲刺：{sprint}  |  下蹲：{crouch}（+30% 精准度）  |  射击：{fire}键  |  红点瞄准：{aim}键  |  武器：1-2 / 滚轮  |  换弹：{reload}\n暂停：{pause}  |  声音：{mute}  |  全屏：F11  |  重载 TOML：{reload_config}\n视频：{video}"
+
+[pause]
+title = "暂停"
+subtitle = "地图：{map}  |  剩余时间：{time}\n我方击杀：{team} — 敌方击杀：{enemy}  |  剩余兽人：{left} / {total}"
+tag_subtitle = "冰冻抓人模式  |  地图：{map}  |  剩余时间：{time}\n我方得分：{team} — 对手得分：{enemy}  |  活跃：{allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+resume = "继续游戏 (ENTER)"
+replay = "重玩此地图 (ENTER)"
+change_map = "选择地图 (TAB)"
+
+[outcome]
+victory = "胜利！"
+defeat = "失败！"
+draw = "平局！"
+victory_all_eliminated = "地图上的所有敌人已被消灭！"
+victory_all_enemies_frozen = "敌方全队已被冻结！"
+defeat_all_allies_frozen = "我方全队已被冻结！"
+victory_by_score = "时间到 — 我方击杀数多于敌方！"
+defeat_by_score = "时间到 — 我方击杀数未超过敌方。"
+tag_victory_by_score = "时间到 — 我方按得分获胜！"
+tag_defeat_by_score = "时间到 — 对手按得分获胜。"
+draw_by_score = "时间到 — 比分完全持平！"
+summary = "{reason}\n地图：{map}  |  我方击杀：{team} — 敌方击杀：{enemy}  |  剩余兽人：{left} / {total}  |  时长：{duration}"
+tag_summary = "{reason}\n地图：{map}  |  我方得分：{team} — 对手得分：{enemy}  |  活跃：{allies_active}/{allies_total} vs {enemies_active}/{enemies_total}  |  时长：{duration}"
+
+[loading]
+title = "正在加载图形资源"
+map_subtitle = "正在准备「{map}」…"
+stage_geometry = "正在构建 3D 环境…"
+stage_assets = "正在加载 3D 模型和纹理 ({loaded} / {total})…"
+stage_mipmaps = "正在优化纹理和 Mipmap ({loaded} / {total})…"
+stage_scenes = "正在初始化角色和动画…"
+stage_warmup = "正在预热 GPU 渲染…"
+percent = "{percent} %"
+
+[toast]
+sound_off = "声音已关闭（按 M 键重新开启）"
+sound_on = "声音已开启！"
+config_reloaded = "TOML 配置已重载：{layout} | {video}"
+map_started = "地图「{map}」— 在 {duration} 内消灭 {enemies} 名兽人！"
+map_started_tag = "在「{map}」进行冰冻抓人（{team_size} vs {team_size}）— 在 {duration} 内冻结敌方全队！"
+enemy_frozen = "敌人已冻结！（+1 分 • 比分：{team} - {enemy}）"
+ally_unfrozen = "队友已解冻！（比分不变：{team} - {enemy}）"
+player_frozen = "你已被冻结！等待队友向你射击…"
+player_unfrozen = "已被队友解冻！重返战斗！"
+respawn = "生命值归零！在队伍出生点复活 — 击杀：我方 {team} / 敌方 {enemy}"
+weapon_equipped = "已装备武器：{weapon}{hint}"
+weapon_ads_hint = "  [右键：红点瞄准]"
+weapon_new = "已装备新武器：{weapon}！"
+weapon_picked = "已拾取武器：{weapon}（弹匣已满！）"
+
+[rating]
+forte = "强"
+moyenne = "中"
+bonne = "良"
+excellente = "极佳"
+faible = "弱"
+
+[map.cour_chromatique]
+name = "色彩庭院"
+description = "阳光明媚的 64m x 64m 多彩竞技场。"
+
+[map.rustik]
+name = "Rustik"
+description = "128m x 128m 写实中世纪要塞小镇"
+
+[map.pic_du_givre]
+name = "霜冻之峰"
+description = "144m x 144m 高清雪山度假村，四周环绕着险峻岩峰"
+
+[weapon.fusil_chromatique]
+name = "色彩步枪"
+description = "全能型色彩步枪：威力强劲、精准度高，配备 25 发能量球弹匣。"
+
+[weapon.hk416f]
+name = "HK416F"
+description = "配备红点瞄准镜（Red Dot）和 30 发 STANAG 弹匣的 HK416F 突击步枪。使用红点瞄准时非常精准，但持续高射速会导致精准度下降。"

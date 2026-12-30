@@ -1,0 +1,140 @@
+# ==============================================================================
+# Marthor - 日本語テキスト
+# ==============================================================================
+# プレースホルダーは {name} の形式です。ここにあるすべてのキーは en.toml にも
+# 存在する必要があります（英語がフォールバック言語です）。
+
+[window]
+title = "Marthor — カラフル FPS ({resolution})"
+
+[console]
+banner = "=== Marthor ===\n  言語      : {language}\n  映像      : {resolution} ({window_mode})\n  キーボード: {layout} ({input_mode}モード)\n  マップ    : maps/ に {maps} 件\n  武器      : weapons/ に {weapons} 件\n  設定      : config/controls.toml & config/video_audio.toml"
+
+[layout]
+custom = "カスタム"
+yes = "はい"
+no = "いいえ"
+
+[input_mode]
+physical = "物理（W3C国際標準 / スキャンコード）"
+logical = "論理（システム配列）"
+
+[gamemode]
+label = "ゲームモード："
+battle_royale = "バトルロイヤル"
+freeze_tag = "氷鬼"
+
+[hud]
+timer = "マップ：{map}   |   タイマー：{time}"
+score = "味方キル：{team}  vs  敵：{enemy}   |   残りオーク：{left} / {total}"
+tag_score = "味方ポイント：{team}  vs  相手：{enemy}   |   稼働中：{allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+frozen_banner = "凍結状態！味方に撃ってもらって解除してください"
+health = "体力"
+weapon_stats = "威力 {power}  •  連射 {rate}  •  精度 {accuracy}{sight}{crouch}"
+sight_active = "  •  RED DOT"
+sight_hint = "  •  右クリック：レッドドット"
+crouched = "  •  しゃがみ (+30%)"
+reload_hint = "[{key}]  リロード"
+reloading = "リロード中  {percent} %"
+audio_muted = "音声：ミュート"
+audio_on = "音声：ON"
+audio_auto = "音声：AUTO"
+
+[hit]
+head = "ヘッドショット！ -100% HP"
+body = "{zone}  -{damage} HP"
+other = "{zone}  -{damage} HP (20%)"
+
+[zone]
+head = "頭部"
+body = "胴体"
+other = "手足"
+
+[mapselect]
+title = "MARTHOR — マップ選択"
+objective = "目標：制限時間内にすべてのオークを倒せ！\n時間切れの場合、敵よりキル数が多いチームが勝利します。"
+objective_tag = "氷鬼モード（2チーム）：敵のHPを0にして青く凍結させよう（+1ポイント＆近くに戦利品が出現）！\n凍結した味方を撃つと解除できます（スコア変化なし）。相手チーム全員を凍結させるか、ポイント差で勝利！"
+launch = "選択したマップを開始 (ENTER)"
+card_title = "{index}. {name}   [時間：{duration}  •  敵 {enemies} 体]"
+card_title_tag = "{index}. {name}   [時間：{duration}  •  {team_size} vs {team_size}]"
+card_details = "環境：{size}m × {size}m（障害物 {obstacles} 個）  |  敵スポーン地点 {spawns} 箇所  |  クリックしてプレイ"
+
+[controls]
+short = "操作：{move_keys} ({layout})  |  ジャンプ：{jump}  |  しゃがみ：{crouch}  |  射撃：{fire}クリック  |  照準：{aim}クリック  |  武器：1-2 / ホイール  |  リロード：{reload}  |  映像：{video}"
+summary = "キーボード ({layout})：{move_keys}  |  矢印キー：{arrows}  |  モード：{mode}\nジャンプ：{jump}  |  スプリント：{sprint}  |  しゃがみ：{crouch}（精度+30%）  |  射撃：{fire}クリック  |  レッドドット照準：{aim}クリック  |  武器：1-2 / ホイール  |  リロード：{reload}\nポーズ：{pause}  |  音声：{mute}  |  フルスクリーン：F11  |  TOML再読込：{reload_config}\n映像：{video}"
+
+[pause]
+title = "ポーズ"
+subtitle = "マップ：{map}  |  残り時間：{time}\n味方キル：{team} — 敵キル：{enemy}  |  残りオーク：{left} / {total}"
+tag_subtitle = "氷鬼モード  |  マップ：{map}  |  残り時間：{time}\n味方ポイント：{team} — 相手ポイント：{enemy}  |  稼働中：{allies_active}/{allies_total} vs {enemies_active}/{enemies_total}"
+resume = "再開 (ENTER)"
+replay = "このマップを再プレイ (ENTER)"
+change_map = "マップを選択 (TAB)"
+
+[outcome]
+victory = "勝利！"
+defeat = "敗北！"
+draw = "引き分け！"
+victory_all_eliminated = "マップ上の敵をすべて倒しました！"
+victory_all_enemies_frozen = "相手チーム全員を凍結させました！"
+defeat_all_allies_frozen = "味方チーム全員が凍結されました！"
+victory_by_score = "時間切れ — 味方チームのキル数が敵を上回りました！"
+defeat_by_score = "時間切れ — 味方チームのキル数が敵を上回りませんでした。"
+tag_victory_by_score = "時間切れ — ポイント差で味方チームの勝利！"
+tag_defeat_by_score = "時間切れ — ポイント差で相手チームの勝利。"
+draw_by_score = "時間切れ — スコア同点で引き分け！"
+summary = "{reason}\nマップ：{map}  |  味方キル：{team} — 敵キル：{enemy}  |  残りオーク：{left} / {total}  |  時間：{duration}"
+tag_summary = "{reason}\nマップ：{map}  |  味方ポイント：{team} — 相手ポイント：{enemy}  |  稼働中：{allies_active}/{allies_total} vs {enemies_active}/{enemies_total}  |  時間：{duration}"
+
+[loading]
+title = "グラフィックリソースを読み込み中"
+map_subtitle = "「{map}」を準備中…"
+stage_geometry = "3D環境を構築中…"
+stage_assets = "3Dモデルとテクスチャを読み込み中 ({loaded} / {total})…"
+stage_mipmaps = "テクスチャとミップマップを最適化中 ({loaded} / {total})…"
+stage_scenes = "キャラクターとアニメーションを初期化中…"
+stage_warmup = "GPUレンダリングをウォームアップ中…"
+percent = "{percent} %"
+
+[toast]
+sound_off = "音声オフ（Mキーでオン）"
+sound_on = "音声オン！"
+config_reloaded = "TOML設定を再読み込みしました：{layout} | {video}"
+map_started = "マップ「{map}」— {duration}以内に{enemies}体のオークを倒せ！"
+map_started_tag = "「{map}」で氷鬼モード（{team_size} vs {team_size}）— {duration}以内に相手チームを凍結させろ！"
+enemy_frozen = "敵を凍結！（+1ポイント • スコア：{team} - {enemy}）"
+ally_unfrozen = "味方を解除！（スコア変化なし：{team} - {enemy}）"
+player_frozen = "凍結されました！味方に撃ってもらうのを待ってください…"
+player_unfrozen = "味方に解除されました！戦闘に復帰！"
+respawn = "HPが0になりました！チーム地点でリスポーン — キル：味方 {team} / 敵 {enemy}"
+weapon_equipped = "装備中の武器：{weapon}{hint}"
+weapon_ads_hint = "  [右クリック：レッドドット照準]"
+weapon_new = "新しい武器を装備：{weapon}！"
+weapon_picked = "武器を取得：{weapon}（満弾装填！）"
+
+[rating]
+forte = "高い"
+moyenne = "普通"
+bonne = "良好"
+excellente = "極めて高い"
+faible = "低い"
+
+[map.cour_chromatique]
+name = "クロマティック中庭"
+description = "太陽が降り注ぐカラフルな 64m x 64m のアリーナ。"
+
+[map.rustik]
+name = "Rustik"
+description = "リアルな 128m x 128m の中世要塞都市"
+
+[map.pic_du_givre]
+name = "フロストピーク"
+description = "岩峰に囲まれた 144m x 144m のHD雪山リゾート"
+
+[weapon.fusil_chromatique]
+name = "クロマティックライフル"
+description = "万能なクロマティックライフル：高威力・高精度で、25発のオーブマガジンを搭載。"
+
+[weapon.hk416f]
+name = "HK416F"
+description = "レッドドットサイトと30発STANAGマガジンを備えたHK416Fアサルトライフル。レッドドット照準時は非常に高精度だが、高速連射を続けると精度が低下する。"

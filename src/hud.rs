@@ -8,8 +8,8 @@ use crate::loader::LoadingTracker;
 use crate::map::MapCatalog;
 use crate::player::{
     GameMode, GameState, MatchOutcome, MatchSession, PLAYER_MAX_HP, Player,
-    ReturnToMapSelectEvent, SelectedGameMode, StartMapMatchEvent, ToastMessage, grab_cursor,
-    release_cursor,
+    ReturnToMapSelectEvent, SelectedGameMode, StartMapMatchEvent, ToastMessage, UnfreezeProgress,
+    grab_cursor, release_cursor,
 };
 use crate::weapon::{BlasterState, HitZone, WeaponCatalog};
 
@@ -155,6 +155,21 @@ pub struct HitFeedbackText;
 
 #[derive(Component)]
 pub struct FrozenBannerText;
+
+#[derive(Component)]
+pub struct UnfreezeHudPanel;
+
+#[derive(Component)]
+pub struct UnfreezeLabelText;
+
+#[derive(Component)]
+pub struct UnfreezePercentText;
+
+#[derive(Component)]
+pub struct UnfreezeBarTrack;
+
+#[derive(Component)]
+pub struct UnfreezeBarFill;
 
 #[derive(Component)]
 pub struct DamageFlashOverlay;
@@ -724,6 +739,100 @@ pub fn setup_hud(
                 hud_text_shadow(),
                 FrozenBannerText,
             ));
+        });
+
+    // 3b. Panneau & barre de progression haute visibilité pour le déblocage d'un coéquipier (mode Chat)
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                bottom: Val::Px(130.0),
+                width: Val::Percent(100.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            Visibility::Hidden,
+            ZIndex(3),
+            InGameHudElement,
+        ))
+        .with_children(|wrapper| {
+            wrapper
+                .spawn((
+                    Node {
+                        display: Display::None,
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Stretch,
+                        row_gap: Val::Px(10.0),
+                        min_width: Val::Px(360.0),
+                        padding: UiRect::axes(Val::Px(20.0), Val::Px(14.0)),
+                        border: UiRect::all(Val::Px(2.5)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.02, 0.03, 0.06, 0.94)),
+                    BorderColor(Color::srgb(1.0, 0.88, 0.18)),
+                    BorderRadius::all(Val::Px(12.0)),
+                    BoxShadow::new(
+                        Color::srgba(0.0, 0.0, 0.0, 0.78),
+                        Val::Px(0.0),
+                        Val::Px(6.0),
+                        Val::Px(0.0),
+                        Val::Px(20.0),
+                    ),
+                    UnfreezeHudPanel,
+                ))
+                .with_children(|card| {
+                    card.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        justify_content: JustifyContent::SpaceBetween,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(16.0),
+                        ..default()
+                    })
+                    .with_children(|header| {
+                        header.spawn((
+                            Text::new(""),
+                            ui_fonts.bold_font(17.0),
+                            TextColor(Color::WHITE),
+                            hud_text_shadow(),
+                            UnfreezeLabelText,
+                        ));
+                        header.spawn((
+                            Text::new(""),
+                            ui_fonts.bold_font(17.0),
+                            TextColor(Color::srgb(1.0, 0.92, 0.22)),
+                            hud_text_shadow(),
+                            UnfreezePercentText,
+                        ));
+                    });
+
+                    card.spawn((
+                        Node {
+                            display: Display::None,
+                            width: Val::Percent(100.0),
+                            height: Val::Px(20.0),
+                            border: UiRect::all(Val::Px(2.0)),
+                            overflow: Overflow::clip(),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgb(0.06, 0.08, 0.12)),
+                        BorderColor(Color::WHITE),
+                        BorderRadius::all(Val::Px(10.0)),
+                        UnfreezeBarTrack,
+                    ))
+                    .with_children(|track| {
+                        track.spawn((
+                            Node {
+                                width: Val::Percent(0.0),
+                                height: Val::Percent(100.0),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgb(1.0, 0.84, 0.10)),
+                            BorderRadius::all(Val::Px(8.0)),
+                            UnfreezeBarFill,
+                        ));
+                    });
+                });
         });
 
     // 4. Bannière de notification en bas de l'écran
@@ -1647,6 +1756,76 @@ pub fn update_hud_gameplay(
             } else {
                 *ring_border = BorderColor(Color::srgba(1.0, 0.22, 0.16, 0.0));
             }
+        }
+    }
+}
+
+/// Met à jour l'invite et la barre de progression contrastée de déblocage en mode « Chat ».
+pub fn update_hud_unfreeze(
+    state: Res<State<GameState>>,
+    controls: Res<ResolvedControls>,
+    unfreeze: Res<UnfreezeProgress>,
+    mut panel_q: Query<(&mut Node, &mut BorderColor), With<UnfreezeHudPanel>>,
+    mut track_q: Query<&mut Node, (With<UnfreezeBarTrack>, Without<UnfreezeHudPanel>, Without<UnfreezeBarFill>)>,
+    mut fill_q: Query<(&mut Node, &mut BackgroundColor), (With<UnfreezeBarFill>, Without<UnfreezeHudPanel>, Without<UnfreezeBarTrack>)>,
+    mut label_q: Query<&mut Text, (With<UnfreezeLabelText>, Without<UnfreezePercentText>)>,
+    mut percent_q: Query<&mut Text, (With<UnfreezePercentText>, Without<UnfreezeLabelText>)>,
+) {
+    let show = *state.get() == GameState::Playing && unfreeze.in_range;
+    if let Ok((mut panel_node, mut panel_border)) = panel_q.single_mut() {
+        panel_node.display = if show { Display::Flex } else { Display::None };
+        if show {
+            *panel_border = if unfreeze.active {
+                BorderColor(Color::srgb(1.0, 0.88, 0.18))
+            } else {
+                BorderColor(HUD_CYAN)
+            };
+        }
+    }
+    if !show {
+        return;
+    }
+
+    if unfreeze.active {
+        let ratio = unfreeze.ratio();
+        let pct = (ratio * 100.0).round() as u32;
+        let rem = format!("{:.1}", unfreeze.remaining_secs());
+
+        if let Ok(mut label) = label_q.single_mut() {
+            set_text(&mut label, crate::i18n::t("hud.unfreeze_progress"));
+        }
+        if let Ok(mut pct_text) = percent_q.single_mut() {
+            set_text(&mut pct_text, format!("{pct} %  •  {rem} s"));
+        }
+        if let Ok(mut track_node) = track_q.single_mut() {
+            track_node.display = Display::Flex;
+        }
+        if let Ok((mut fill_node, mut fill_bg)) = fill_q.single_mut() {
+            fill_node.width = Val::Percent(ratio * 100.0);
+            *fill_bg = BackgroundColor(lerp_color(
+                Color::srgb(1.0, 0.84, 0.10),
+                Color::srgb(0.16, 0.98, 0.44),
+                ratio,
+            ));
+        }
+    } else {
+        if let Ok(mut label) = label_q.single_mut() {
+            let key = controls.interact_label.to_uppercase();
+            set_text(
+                &mut label,
+                crate::i18n::tf("hud.unfreeze_prompt", &[("key", &key)]),
+            );
+        }
+        if let Ok(mut pct_text) = percent_q.single_mut() {
+            if !pct_text.is_empty() {
+                pct_text.clear();
+            }
+        }
+        if let Ok(mut track_node) = track_q.single_mut() {
+            track_node.display = Display::None;
+        }
+        if let Ok((mut fill_node, _)) = fill_q.single_mut() {
+            fill_node.width = Val::Percent(0.0);
         }
     }
 }

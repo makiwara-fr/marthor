@@ -121,6 +121,8 @@ pub struct KeyBindingsConfig {
     pub crouch: String,
     #[serde(default = "default_reload_weapon")]
     pub reload_weapon: String,
+    #[serde(default = "default_interact")]
+    pub interact: String,
     #[serde(default = "default_pause")]
     pub pause: String,
     #[serde(default = "default_fullscreen")]
@@ -142,6 +144,7 @@ impl Default for KeyBindingsConfig {
             sprint: default_sprint(),
             crouch: default_crouch(),
             reload_weapon: default_reload_weapon(),
+            interact: default_interact(),
             pause: default_pause(),
             toggle_fullscreen: default_fullscreen(),
             toggle_mute: default_mute(),
@@ -290,6 +293,12 @@ impl ControlsConfig {
                 preset,
                 KeyCode::KeyR,
             ),
+            interact: parse_binding(
+                &self.bindings.interact,
+                mode,
+                preset,
+                KeyCode::KeyE,
+            ),
             pause: parse_binding(&self.bindings.pause, mode, preset, KeyCode::Escape),
             toggle_fullscreen: parse_binding(
                 &self.bindings.toggle_fullscreen,
@@ -304,6 +313,7 @@ impl ControlsConfig {
             sprint_label: self.bindings.sprint.clone(),
             crouch_label: self.bindings.crouch.clone(),
             reload_weapon_label: self.bindings.reload_weapon.clone(),
+            interact_label: self.bindings.interact.clone(),
             pause_label: self.bindings.pause.clone(),
             mute_label: self.bindings.toggle_mute.clone(),
             reload_label: self.bindings.reload_config.clone(),
@@ -335,6 +345,7 @@ pub struct ResolvedControls {
     pub sprint: KeyBinding,
     pub crouch: KeyBinding,
     pub reload_weapon: KeyBinding,
+    pub interact: KeyBinding,
     pub pause: KeyBinding,
     pub toggle_fullscreen: KeyBinding,
     pub toggle_mute: KeyBinding,
@@ -344,6 +355,7 @@ pub struct ResolvedControls {
     pub sprint_label: String,
     pub crouch_label: String,
     pub reload_weapon_label: String,
+    pub interact_label: String,
     pub pause_label: String,
     pub mute_label: String,
     pub reload_label: String,
@@ -625,6 +637,9 @@ fn default_crouch() -> String {
 }
 fn default_reload_weapon() -> String {
     "R".to_string()
+}
+fn default_interact() -> String {
+    "E".to_string()
 }
 fn default_pause() -> String {
     "Escape".to_string()

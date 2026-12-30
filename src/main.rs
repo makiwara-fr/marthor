@@ -29,12 +29,12 @@ use enemy::{
     apply_orc_color_variations, attach_orc_animations, attach_orc_hitbox_bones,
     attach_orc_weapons, evaluate_match_rules, handle_projectile_enemy_hits,
     handle_return_to_map_select, handle_start_map_match, setup_enemy_assets,
-    sync_orc_frozen_visuals, update_enemies, update_orc_projectiles,
+    sync_orc_frozen_visuals, update_enemies, update_freeze_tag_unfreeze, update_orc_projectiles,
 };
 use garden_scenery::{animate_garden, animate_village};
 use hud::{
     handle_hud_buttons, install_ui_fonts, setup_hud, update_hud_gameplay, update_hud_overlays,
-    update_hud_vitals, update_loading_overlay,
+    update_hud_unfreeze, update_hud_vitals, update_loading_overlay,
 };
 use loader::{
     BuildMapMatchEvent, drive_loading_pipeline, handle_start_map_requests,
@@ -46,7 +46,8 @@ use map::{
 };
 use player::{
     GameState, MatchSession, ReturnToMapSelectEvent, SelectedGameMode, StartMapMatchEvent,
-    ToastMessage, handle_pause_and_shortcuts, player_look, player_move, spawn_player,
+    ToastMessage, UnfreezeProgress, handle_pause_and_shortcuts, player_look, player_move,
+    spawn_player,
 };
 use texture_mipmaps::generate_loaded_texture_mipmaps;
 use weapon::{
@@ -130,6 +131,7 @@ fn main() {
         .init_resource::<SelectedGameMode>()
         .init_resource::<MatchSession>()
         .init_resource::<ToastMessage>()
+        .init_resource::<UnfreezeProgress>()
         .init_resource::<ProceduralSceneryCache>()
         .add_systems(
             Startup,
@@ -172,6 +174,7 @@ fn main() {
                     update_projectiles,
                     handle_projectile_enemy_hits,
                     update_enemies,
+                    update_freeze_tag_unfreeze,
                     update_orc_projectiles,
                     sync_orc_frozen_visuals,
                     update_loot_items,
@@ -182,6 +185,7 @@ fn main() {
                     animate_village,
                     generate_loaded_texture_mipmaps,
                     update_hud_gameplay,
+                    update_hud_unfreeze,
                     update_hud_vitals,
                     update_hud_overlays,
                     update_loading_overlay,

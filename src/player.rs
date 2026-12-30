@@ -226,6 +226,41 @@ impl Player {
 #[derive(Component)]
 pub struct PlayerCamera;
 
+/// Durée de maintien de la touche d'interaction (E) pour débloquer un coéquipier en mode « Chat ».
+pub const UNFREEZE_HOLD_DURATION: f32 = 3.0;
+/// Distance horizontale maximale pour débloquer un coéquipier figé (en mètres).
+pub const UNFREEZE_INTERACT_RANGE: f32 = 3.2;
+
+/// État courant de l'action de déblocage d'un coéquipier figé (mode « Chat »).
+#[derive(Resource, Default, Debug, Clone)]
+pub struct UnfreezeProgress {
+    /// Vrai lorsqu'un coéquipier figé est à portée d'interaction.
+    pub in_range: bool,
+    /// Vrai tant que le joueur maintient la touche d'interaction pour le débloquer.
+    pub active: bool,
+    /// Entité du coéquipier actuellement en cours de déblocage.
+    pub target: Option<Entity>,
+    /// Temps cumulé en secondes (0.0 → `UNFREEZE_HOLD_DURATION`).
+    pub elapsed: f32,
+}
+
+impl UnfreezeProgress {
+    pub fn reset(&mut self) {
+        self.in_range = false;
+        self.active = false;
+        self.target = None;
+        self.elapsed = 0.0;
+    }
+
+    pub fn ratio(&self) -> f32 {
+        (self.elapsed / UNFREEZE_HOLD_DURATION).clamp(0.0, 1.0)
+    }
+
+    pub fn remaining_secs(&self) -> f32 {
+        (UNFREEZE_HOLD_DURATION - self.elapsed).max(0.0)
+    }
+}
+
 #[derive(Resource, Default)]
 pub struct ToastMessage {
     pub text: String,

@@ -58,12 +58,13 @@ impl HitZone {
         }
     }
 
-    pub fn label_fr(self) -> &'static str {
-        match self {
-            Self::Head => "TÊTE",
-            Self::Body => "CORPS",
-            Self::Other => "EXTRÉMITÉ",
-        }
+    /// Nom traduit de la zone touchée (`zone.head` / `zone.body` / `zone.other`).
+    pub fn label(self) -> String {
+        crate::i18n::t(match self {
+            Self::Head => "zone.head",
+            Self::Body => "zone.body",
+            Self::Other => "zone.other",
+        })
     }
 }
 
@@ -431,6 +432,17 @@ pub struct WeaponDefinition {
 }
 
 impl WeaponDefinition {
+    /// Nom de l'arme traduit (`weapon.<id>.name`), sinon celui du TOML.
+    pub fn display_name(&self) -> String {
+        crate::i18n::t_or(&format!("weapon.{}.name", self.id), &self.name)
+    }
+
+    /// Description traduite (`weapon.<id>.description`), sinon celle du TOML.
+    #[allow(dead_code)]
+    pub fn display_description(&self) -> String {
+        crate::i18n::t_or(&format!("weapon.{}.description", self.id), &self.description)
+    }
+
     pub fn builtin_fusil_chromatique() -> Self {
         toml::from_str(BUILTIN_FIRST_WEAPON_TOML)
             .expect("weapons/01_fusil_chromatique.toml intégré doit être valide")
@@ -662,7 +674,13 @@ pub struct OperatorTriggerFinger {
 }
 
 #[derive(Component)]
-pub struct WeaponPrismCrystal;
+pub struct WeaponPrismCrystal {
+    pub rest_pos: Vec3,
+    /// Amplitude verticale de la lévitation (0.011 en berceau ouvert, plus faible sous verrière).
+    pub hover: f32,
+    /// Fraction de la levée de rechargement appliquée (0 = cristal confiné dans sa chambre).
+    pub reload_lift: f32,
+}
 
 #[derive(Component)]
 pub struct WeaponBarrelRing;
@@ -923,7 +941,11 @@ fn spawn_weapon_viewmodel_hierarchy(
                                 Mesh3d(meshes.add(Sphere::new(0.048).mesh().ico(1).unwrap())),
                                 MeshMaterial3d(prism_mat.clone()),
                                 Transform::from_xyz(0.0, 0.145, -0.02),
-                                WeaponPrismCrystal,
+                                WeaponPrismCrystal {
+                                    rest_pos: Vec3::new(0.0, 0.145, -0.02),
+                                    hover: 0.011,
+                                    reload_lift: 1.0,
+                                },
                             ))
                             .with_children(|crystal| {
                                 crystal.spawn((
@@ -1030,7 +1052,8 @@ fn is_descendant_of_scene_in_viewmodel(
 }
 
 /// Détecte automatiquement les sous-pièces articulées du modèle glTF de l'arme active
-/// (`magazine`, `bolt_carrier`, `charging_handle`, `red_dot_reticle`, `Group`) et enrichit
+/// (`magazine`, `bolt_carrier`, `charging_handle`, `red_dot_reticle`, `energy_core`, `muzzle_ring`,
+/// `accent_strips`, `Group`) et enrichit
 /// le rendu PBR (normal map & ORM alliage anodisé) des armes glTF dépourvues de relief surfacique.
 pub fn attach_weapon_articulated_parts(
     mut commands: Commands,
@@ -1057,6 +1080,19 @@ pub fn attach_weapon_articulated_parts(
     let Some(blaster) = blaster else {
         return;
     };
+
+    // Remplace le matériau glTF d'un noeud (porté par l'entité elle-même ou par ses primitives enfants)
+    let override_material =
+        |commands: &mut Commands, entity: Entity, material: &Handle<StandardMaterial>| {
+            let kids = children_q.get(entity).into_iter().flat_map(|k| k.iter());
+            for target in std::iter::once(entity).chain(kids) {
+                if mesh_3d_q.contains(target) {
+                    commands
+                        .entity(target)
+                        .insert((MeshMaterial3d(material.clone()), WeaponPbrUpgraded));
+                }
+            }
+        };
 
     for (entity, name, tf) in &candidates {
         if !is_descendant_of_viewmodel(entity, &parents, &viewmodels) {
@@ -1090,22 +1126,23 @@ pub fn attach_weapon_articulated_parts(
                 commands.entity(entity).insert(WeaponPartRedDotReticle {
                     rest_scale: tf.scale,
                 });
-                if mesh_3d_q.contains(entity) {
-                    commands.entity(entity).insert((
-                        MeshMaterial3d(blaster.red_dot_material.clone()),
-                        WeaponPbrUpgraded,
-                    ));
-                }
-                if let Ok(kids) = children_q.get(entity) {
-                    for child in kids.iter() {
-                        if mesh_3d_q.contains(child) {
-                            commands.entity(child).insert((
-                                MeshMaterial3d(blaster.red_dot_material.clone()),
-                                WeaponPbrUpgraded,
-                            ));
-                        }
-                    }
-                }
+                override_material(&mut commands, entity, &blaster.red_dot_material);
+            }
+            // Pièces lumineuses du Fusil Chromatique, teintées par la couleur du prochain tir
+            "energy_core" => {
+                commands.entity(entity).insert(WeaponPrismCrystal {
+                    rest_pos: tf.translation,
+                    hover: 0.0016,
+                    reload_lift: 0.0,
+                });
+                override_material(&mut commands, entity, &blaster.prism_material);
+            }
+            "muzzle_ring" => {
+                commands.entity(entity).insert(WeaponBarrelRing);
+                override_material(&mut commands, entity, &blaster.ring_material);
+            }
+            "accent_strips" => {
+                override_material(&mut commands, entity, &blaster.ring_material);
             }
             _ => {}
         }
@@ -1325,11 +1362,17 @@ pub fn handle_weapon_fire_and_reload(
             blaster.reset_for_weapon(next_def);
             blaster.skin_dirty = true;
             let ads_hint = if next_def.ads.enabled {
-                "  [Clic Droit : Visée Red Dot]"
+                crate::i18n::t("toast.weapon_ads_hint")
             } else {
-                ""
+                String::new()
             };
-            toast.show(format!("Arme équipée : {}{}", next_def.name, ads_hint), 2.2);
+            toast.show(
+                crate::i18n::tf(
+                    "toast.weapon_equipped",
+                    &[("weapon", &next_def.display_name()), ("hint", &ads_hint)],
+                ),
+                2.2,
+            );
             return;
         }
     }
@@ -1733,7 +1776,7 @@ pub fn animate_weapon_viewmodel(
     mut camera_proj_q: Query<&mut Projection, With<PlayerCamera>>,
     mut tf_set: ParamSet<(
         Query<(&mut Transform, &mut Visibility, &WeaponViewmodel)>,
-        Query<&mut Transform, With<WeaponPrismCrystal>>,
+        Query<(&mut Transform, &WeaponPrismCrystal)>,
         Query<&mut Transform, With<WeaponBarrelRing>>,
         Query<(&mut Transform, &WeaponPartMagazine)>,
         Query<(&mut Transform, &WeaponPartBolt)>,
@@ -1997,10 +2040,12 @@ pub fn animate_weapon_viewmodel(
         + recoil * anim.prism_fire_spin_boost
         + if blaster.is_reloading { 9.0 } else { 0.0 };
 
-    for mut prism_tf in &mut tf_set.p1() {
+    for (mut prism_tf, prism) in &mut tf_set.p1() {
         prism_tf.rotate_y(prism_spin * dt);
         prism_tf.rotate_x(1.3 * dt);
-        prism_tf.translation.y = 0.145 + (t * 3.8).sin() * 0.011 + prism_lift;
+        prism_tf.translation.y = prism.rest_pos.y
+            + (t * 3.8).sin() * prism.hover
+            + prism_lift * prism.reload_lift;
     }
 
     for mut ring_tf in &mut tf_set.p2() {
@@ -2278,7 +2323,8 @@ mod tests {
         assert!(w.firepower.damage >= 35.0);
         assert_eq!(w.accuracy.label, "Bonne");
         assert!(w.accuracy.rating >= 0.80);
-        assert_eq!(w.skin.model_path, "models/whimsical_blaster.glb");
+        assert_eq!(w.skin.model_path, "models/chroma_blaster.glb");
+        assert!(Path::new("assets/models/chroma_blaster.glb").exists());
     }
 
     #[test]
@@ -2624,6 +2670,29 @@ mod tests {
         app.finish();
         app.cleanup();
         app.update();
+
+        // Fusil Chromatique (arme par défaut) : pièces animées détectées et teintées par la couleur du tir
+        for _ in 0..400 {
+            app.update();
+            if app.world_mut().query::<&WeaponPrismCrystal>().iter(app.world()).count() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(app.world_mut().query::<&WeaponPrismCrystal>().iter(app.world()).count(), 1);
+        assert_eq!(app.world_mut().query::<&WeaponBarrelRing>().iter(app.world()).count(), 1);
+        assert_eq!(app.world_mut().query::<&WeaponPartBolt>().iter(app.world()).count(), 1);
+        app.update();
+        let (prism_mat, ring_mat) = {
+            let b = app.world().resource::<BlasterState>();
+            (b.prism_material.clone(), b.ring_material.clone())
+        };
+        let mut mats_q = app.world_mut().query::<(&MeshMaterial3d<StandardMaterial>, &WeaponPbrUpgraded)>();
+        let count = |h: &Handle<StandardMaterial>, app: &App, q: &mut QueryState<(&MeshMaterial3d<StandardMaterial>, &WeaponPbrUpgraded)>| {
+            q.iter(app.world()).filter(|(m, _)| m.0 == *h).count()
+        };
+        assert_eq!(count(&prism_mat, &app, &mut mats_q), 1, "le coeur d'énergie doit suivre la couleur du tir");
+        assert_eq!(count(&ring_mat, &app, &mut mats_q), 2, "anneau et liserés doivent suivre la couleur du tir");
 
         // Équipe le HK416F (arme n°2 -> index 1) et termine l'équipement
         {

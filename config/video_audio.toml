@@ -2,6 +2,11 @@
 # Marthor - Configuration Vidéo & Son
 # ==============================================================================
 
+[general]
+# Langue de l'interface : "auto" (locale de l'ordinateur ; anglais si non prise en charge),
+# "en", "fr" ou tout fichier présent dans locales/ (ex. locales/de.toml).
+language = "auto"
+
 [video]
 # Résolutions supportées :
 #   - "1080p" : 1920 x 1080 (Full HD)

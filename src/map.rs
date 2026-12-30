@@ -19,6 +19,8 @@ use crate::alpine_scenery::{
     build_snow_drift_mesh, spawn_random_ground_scatter,
 };
 use crate::config::VideoAudioConfig;
+use crate::facade::{FacadeConfig, spawn_facade};
+use crate::garden_scenery::{GardenConfig, GardenSite, spawn_garden};
 
 pub const MAPS_DIR: &str = "maps";
 pub const DEFAULT_MAP_FILE: &str = "maps/01_cour_chromatique.toml";
@@ -65,6 +67,9 @@ pub struct MaterialConfig {
     pub metallic: f32,
     #[serde(default = "default_uv_tile_meters")]
     pub uv_tile_meters: f32,
+    /// Multiplie la texture par la couleur propre à chaque bloc / mur (`color`, `trim_color`).
+    #[serde(default)]
+    pub tint_by_block: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -99,6 +104,9 @@ pub struct ObstacleConfig {
     pub yaw_degrees: f32,
     #[serde(default = "default_true")]
     pub collidable: bool,
+    /// Habillage de maison : fenêtres, porte et colombages éventuels.
+    #[serde(default)]
+    pub facade: Option<FacadeConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -175,6 +183,8 @@ pub struct MapEnvironmentConfig {
     #[serde(default)]
     pub ground_scatter: GroundScatterConfig,
     #[serde(default)]
+    pub garden: GardenConfig,
+    #[serde(default)]
     pub materials: HashMap<String, MaterialConfig>,
     #[serde(default)]
     pub obstacles: Vec<ObstacleConfig>,
@@ -202,6 +212,16 @@ pub struct MapDefinition {
 }
 
 impl MapDefinition {
+    /// Nom de la carte traduit (`locales/*.toml`, clé `map.<id>.name`), sinon celui du TOML.
+    pub fn display_name(&self) -> String {
+        crate::i18n::t_or(&format!("map.{}.name", self.id), &self.name)
+    }
+
+    /// Description traduite (`map.<id>.description`), sinon celle du TOML.
+    pub fn display_description(&self) -> String {
+        crate::i18n::t_or(&format!("map.{}.description", self.id), &self.description)
+    }
+
     pub fn builtin_cour_chromatique() -> Self {
         toml::from_str(BUILTIN_FIRST_MAP_TOML)
             .expect("maps/01_cour_chromatique.toml intégré doit être valide")
@@ -684,6 +704,8 @@ pub struct FallingSnowflake {
     pub base_x: f32,
     pub base_z: f32,
     pub top_y: f32,
+    /// Vitesse de rotation en vol (0 pour les flocons, > 0 pour les pétales).
+    pub tumble: f32,
 }
 
 #[derive(Component)]
@@ -749,6 +771,27 @@ pub fn setup_initial_map_preview(
 struct ResolvedMaterial {
     handle: Handle<StandardMaterial>,
     uv_tile_meters: f32,
+    tint_by_block: bool,
+}
+
+impl ResolvedMaterial {
+    /// Matériau partagé, ou copie teintée si la définition demande `tint_by_block`.
+    fn handle_for(
+        &self,
+        tint: Color,
+        materials: &mut Assets<StandardMaterial>,
+    ) -> Handle<StandardMaterial> {
+        match materials.get(&self.handle) {
+            Some(base) if self.tint_by_block => {
+                let tinted = StandardMaterial {
+                    base_color: tint,
+                    ..base.clone()
+                };
+                materials.add(tinted)
+            }
+            _ => self.handle.clone(),
+        }
+    }
 }
 
 fn load_repeating_texture(
@@ -834,6 +877,7 @@ fn build_material_library(
             ResolvedMaterial {
                 handle: mat,
                 uv_tile_meters: cfg.uv_tile_meters.max(0.5),
+                tint_by_block: cfg.tint_by_block,
             },
         );
     }
@@ -842,7 +886,7 @@ fn build_material_library(
 
 /// Génère un pavé (`Cuboid`) dont les coordonnées UV sont projetées en mètres monde (box mapping)
 /// avec calcul des tangentes pour un rendu optimal des normal maps PBR.
-fn build_box_mapped_cuboid(size: Vec3, uv_tile_meters: f32) -> Mesh {
+pub(crate) fn build_box_mapped_cuboid(size: Vec3, uv_tile_meters: f32) -> Mesh {
     let mut mesh = Mesh::from(Cuboid::from_size(size));
     let tile = uv_tile_meters.max(0.25);
 
@@ -1052,6 +1096,7 @@ pub fn spawn_map_environment(
                 ..default()
             }),
             uv_tile_meters: actual_tile,
+            tint_by_block: false,
         });
     let floor_b = env
         .floor_material_b
@@ -1064,6 +1109,7 @@ pub fn spawn_map_environment(
                 ..default()
             }),
             uv_tile_meters: actual_tile,
+            tint_by_block: false,
         });
     let floor_center = env
         .floor_material_center
@@ -1076,6 +1122,7 @@ pub fn spawn_map_environment(
                 ..default()
             }),
             uv_tile_meters: actual_tile,
+            tint_by_block: false,
         });
     let floor_road = env
         .floor_road_material
@@ -1237,7 +1284,7 @@ pub fn spawn_map_environment(
         let (wall_mesh, wall_mat_handle) = if let Some(ref wm) = custom_wall_mat {
             (
                 meshes.add(build_box_mapped_cuboid(size, wm.uv_tile_meters)),
-                wm.handle.clone(),
+                wm.handle_for(wall_color, materials),
             )
         } else {
             (
@@ -1260,7 +1307,7 @@ pub fn spawn_map_environment(
         let (trim_mesh, trim_mat_handle) = if let Some(ref tm) = custom_wall_trim {
             (
                 meshes.add(build_box_mapped_cuboid(trim_size, tm.uv_tile_meters)),
-                tm.handle.clone(),
+                tm.handle_for(trim_color, materials),
             )
         } else {
             (
@@ -1346,7 +1393,7 @@ pub fn spawn_map_environment(
 
         let mat_handle = resolved_mat
             .as_ref()
-            .map(|m| m.handle.clone())
+            .map(|m| m.handle_for(rgb(block.color), materials))
             .unwrap_or_else(|| {
                 materials.add(StandardMaterial {
                     base_color: rgb(block.color),
@@ -1361,6 +1408,22 @@ pub fn spawn_map_environment(
             Transform::from_translation(center).with_rotation(Quat::from_rotation_y(yaw)),
             MapEntity,
         ));
+
+        if let Some(facade) = &block.facade
+            && let Some(beam) = mat_lib.get(&facade.material)
+        {
+            spawn_facade(
+                commands,
+                meshes,
+                materials,
+                images,
+                scenery_cache,
+                facade,
+                (beam.handle.clone(), beam.uv_tile_meters),
+                center,
+                size,
+            );
+        }
 
         let trim_mat = block
             .trim_material
@@ -1410,7 +1473,7 @@ pub fn spawn_map_environment(
                     let (t_mesh, t_mat) = if let Some(ref tm) = trim_mat {
                         (
                             meshes.add(build_box_mapped_cuboid(trim_size, tm.uv_tile_meters)),
-                            tm.handle.clone(),
+                            tm.handle_for(rgb(block.trim_color.unwrap_or(block.color)), materials),
                         )
                     } else {
                         (
@@ -1550,6 +1613,27 @@ pub fn spawn_map_environment(
         &scatter_anchors,
     );
 
+    // 6c. Jardin aléatoire (arbres, lierre, fleurs, collines, pétales, papillons)
+    spawn_garden(
+        commands,
+        meshes,
+        materials,
+        images,
+        scenery_cache,
+        &env.garden,
+        &GardenSite {
+            half_size,
+            wall_height,
+            wall_thickness,
+            center_radius: center_r,
+            // Les dalles d'allée débordent d'une demi-tuile de part et d'autre
+            road_half_width: if road_hw > 0.0 { road_hw + actual_tile * 0.5 } else { 0.0 },
+            team_spawn: team_pos,
+            team_pad_radius: pad_r,
+            obstacles: &obstacles,
+        },
+    );
+
     // 7. Flocons de neige animés (pour les cartes hivernales / montagneuses)
     if env.snowfall_count > 0 {
         let count = env.snowfall_count.min(450);
@@ -1580,7 +1664,10 @@ pub fn spawn_map_environment(
                     base_x: bx,
                     base_z: bz,
                     top_y,
+                    tumble: 0.0,
                 },
+                // Sinon chaque flocon projette une tache sombre sur la neige
+                bevy::pbr::NotShadowCaster,
                 MapEntity,
             ));
         }
@@ -1678,6 +1765,10 @@ pub fn animate_arena_scenery(
         let angle = t * flake.sway_freq + flake.phase;
         transform.translation.x = flake.base_x + angle.sin() * flake.sway_amp;
         transform.translation.z = flake.base_z + (angle * 0.73).cos() * (flake.sway_amp * 0.7);
+        if flake.tumble > 0.0 {
+            let spin = t * flake.tumble + flake.phase;
+            transform.rotation = Quat::from_euler(EulerRot::YXZ, spin * 0.6, spin, angle.sin());
+        }
     }
 
     for (mut transform, sway) in &mut foliage {
@@ -1779,6 +1870,21 @@ mod tests {
         assert!(!map.environment.obstacles.is_empty());
         assert!(!map.environment.props.is_empty());
         assert!(!map.environment.lights.is_empty());
+        assert!(map.environment.sky.is_some());
+
+        // Raccords de sol : l'échelle des textures divise la taille des dalles
+        for name in ["cobblestone", "grass_cobble", "plaza_stone"] {
+            let repeats = map.environment.tile_size / map.environment.materials[name].uv_tile_meters;
+            assert!((repeats - repeats.round()).abs() < 1e-3, "{name}: {repeats}");
+        }
+        let facades: Vec<_> = map
+            .environment
+            .obstacles
+            .iter()
+            .filter_map(|o| o.facade.as_ref())
+            .collect();
+        assert_eq!(facades.len(), 9);
+        assert!(facades.iter().all(|f| map.environment.materials.contains_key(&f.material)));
     }
 
     #[test]

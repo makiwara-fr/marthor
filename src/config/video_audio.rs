@@ -139,8 +139,28 @@ impl Default for AudioSettings {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GeneralSettings {
+    /// Langue de l'interface : `"auto"` (locale de l'ordinateur, anglais si non prise en charge)
+    /// ou le code d'un fichier de `locales/` (`"en"`, `"fr"`…).
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+impl Default for GeneralSettings {
+    fn default() -> Self {
+        Self { language: default_language() }
+    }
+}
+
+fn default_language() -> String {
+    "auto".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Resource)]
 pub struct VideoAudioConfig {
+    #[serde(default)]
+    pub general: GeneralSettings,
     #[serde(default)]
     pub video: VideoSettings,
     #[serde(default)]

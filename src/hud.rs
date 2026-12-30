@@ -267,13 +267,13 @@ pub fn setup_hud(
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::new("Carte : Cour Chromatique  |  Temps : 03:00"),
+                Text::new(crate::i18n::tf("hud.timer", &[("map", &catalog.maps[catalog.selected_index.min(catalog.maps.len() - 1)].display_name()), ("time", "03:00")])),
                 ui_fonts.bold_font(22.0),
                 TextColor(Color::srgb(1.0, 0.92, 0.44)),
                 TimerText,
             ));
             parent.spawn((
-                Text::new("Kills Équipe : 0  vs  Ennemis : 0  |  Orcs restants : 10 / 10"),
+                Text::new(crate::i18n::tf("hud.score", &[("team", "0"), ("enemy", "0"), ("left", "10"), ("total", "10")])),
                 ui_fonts.font(19.0),
                 TextColor(Color::srgb(0.95, 0.97, 1.0)),
                 ScoreText,
@@ -311,7 +311,7 @@ pub fn setup_hud(
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new("SANTÉ"),
+                Text::new(crate::i18n::t("hud.health")),
                 ui_fonts.bold_font(12.0),
                 TextColor(hud_label_color()),
             ));
@@ -484,7 +484,7 @@ pub fn setup_hud(
                 });
 
             panel.spawn((
-                Text::new("FUSIL CHROMATIQUE"),
+                Text::new(crate::i18n::t("weapon.fusil_chromatique.name").to_uppercase()),
                 ui_fonts.bold_font(17.0),
                 TextColor(HUD_WHITE),
                 hud_text_shadow(),
@@ -492,7 +492,7 @@ pub fn setup_hud(
             ));
 
             panel.spawn((
-                Text::new("Puissance Forte • Cadence Moyenne • Précision Bonne"),
+                Text::new(crate::i18n::tf("hud.weapon_stats", &[("power", &crate::i18n::rating("Forte")), ("rate", &crate::i18n::rating("Moyenne")), ("accuracy", &crate::i18n::rating("Bonne")), ("sight", ""), ("crouch", "")])),
                 ui_fonts.font(13.0),
                 TextColor(hud_label_color()),
                 WeaponStatsText,
@@ -561,7 +561,7 @@ pub fn setup_hud(
                 })
                 .with_children(|hint| {
                     hint.spawn((
-                        Text::new("[R]  RECHARGER"),
+                        Text::new(crate::i18n::tf("hud.reload_hint", &[("key", "R")])),
                         ui_fonts.bold_font(13.0),
                         TextColor(Color::NONE),
                         AmmoHintText,
@@ -680,16 +680,13 @@ pub fn setup_hud(
             ))
             .with_children(|card| {
                 card.spawn((
-                    Text::new("MARTHOR — CHOIX DE LA CARTE"),
+                    Text::new(crate::i18n::t("mapselect.title")),
                     ui_fonts.bold_font(36.0),
                     TextColor(Color::srgb(1.0, 0.86, 0.28)),
                 ));
 
                 card.spawn((
-                    Text::new(
-                        "Objectif : éliminez tous les Orcs avant la fin du temps imparti !\n\
-                         Si le temps est dépassé, votre équipe gagne si elle a plus de kills que les ennemis.",
-                    ),
+                    Text::new(crate::i18n::t("mapselect.objective")),
                     ui_fonts.font(17.5),
                     TextColor(Color::srgb(0.72, 0.95, 0.99)),
                 ));
@@ -725,7 +722,7 @@ pub fn setup_hud(
                 ))
                 .with_children(|btn| {
                     btn.spawn((
-                        Text::new("LANCER LA CARTE SÉLECTIONNÉE (ENTRÉE)"),
+                        Text::new(crate::i18n::t("mapselect.launch")),
                         ui_fonts.bold_font(20.0),
                         TextColor(Color::WHITE),
                     ));
@@ -773,7 +770,7 @@ pub fn setup_hud(
             ))
             .with_children(|card| {
                 card.spawn((
-                    Text::new("PAUSE"),
+                    Text::new(crate::i18n::t("pause.title")),
                     ui_fonts.bold_font(44.0),
                     TextColor(Color::srgb(1.0, 0.85, 0.28)),
                     OverlayTitleText,
@@ -815,7 +812,7 @@ pub fn setup_hud(
                     ))
                     .with_children(|btn| {
                         btn.spawn((
-                            Text::new("REPRENDRE (ENTRÉE)"),
+                            Text::new(crate::i18n::t("pause.resume")),
                             ui_fonts.bold_font(19.0),
                             TextColor(Color::WHITE),
                             PrimaryActionButtonText,
@@ -836,7 +833,7 @@ pub fn setup_hud(
                     ))
                     .with_children(|btn| {
                         btn.spawn((
-                            Text::new("CHOISIR UNE CARTE (TAB)"),
+                            Text::new(crate::i18n::t("pause.change_map")),
                             ui_fonts.bold_font(19.0),
                             TextColor(Color::WHITE),
                         ));
@@ -883,30 +880,33 @@ fn spawn_map_card_children(
             ))
             .with_children(|item| {
                 item.spawn((
-                    Text::new(format!(
-                        "{}. {}   [Durée : {}  •  {} ennemis]",
-                        idx + 1,
-                        map.name,
-                        map.formatted_duration(),
-                        map.enemy_count
+                    Text::new(crate::i18n::tf(
+                        "mapselect.card_title",
+                        &[
+                            ("index", &(idx + 1).to_string()),
+                            ("name", &map.display_name()),
+                            ("duration", &map.formatted_duration()),
+                            ("enemies", &map.enemy_count.to_string()),
+                        ],
                     )),
                     ui_fonts.bold_font(22.0),
                     TextColor(Color::srgb(1.0, 0.95, 0.72)),
                 ));
 
                 item.spawn((
-                    Text::new(map.description.clone()),
+                    Text::new(map.display_description()),
                     ui_fonts.font(16.5),
                     TextColor(Color::srgb(0.90, 0.94, 0.99)),
                 ));
 
                 item.spawn((
-                    Text::new(format!(
-                        "Environnement : {}m × {}m ({} obstacles)  |  {} points de spawn ennemis  |  Cliquez pour jouer",
-                        span,
-                        span,
-                        map.environment.obstacles.len(),
-                        map.enemy_spawn_points.len()
+                    Text::new(crate::i18n::tf(
+                        "mapselect.card_details",
+                        &[
+                            ("size", &span.to_string()),
+                            ("obstacles", &map.environment.obstacles.len().to_string()),
+                            ("spawns", &map.enemy_spawn_points.len().to_string()),
+                        ],
                     )),
                     ui_fonts.font(15.0),
                     TextColor(Color::srgb(0.60, 0.92, 0.84)),
@@ -1041,43 +1041,47 @@ pub fn handle_hud_buttons(
 }
 
 fn format_short_controls(controls: &ResolvedControls, video_cfg: &VideoAudioConfig) -> String {
-    format!(
-        "Contrôles : {} ({})  |  Saut : {}  |  Accroupir : {}  |  Tir : Clic {:?}  |  Viser : Clic {:?}  |  Arme : 1-2 / Molette  |  Recharger : {}  |  Vidéo : {}",
-        controls.move_label,
-        controls.layout_preset.display_name(),
-        controls.jump_label,
-        controls.crouch_label,
-        controls.fire_button,
-        controls.aim_button,
-        controls.reload_weapon_label,
-        video_cfg.video.resolution.label()
+    crate::i18n::tf(
+        "controls.short",
+        &[
+            ("move_keys", &controls.move_label),
+            ("layout", &controls.layout_preset.display_name()),
+            ("jump", &controls.jump_label),
+            ("crouch", &controls.crouch_label),
+            ("fire", &format!("{:?}", controls.fire_button)),
+            ("aim", &format!("{:?}", controls.aim_button)),
+            ("reload", &controls.reload_weapon_label),
+            ("video", video_cfg.video.resolution.label()),
+        ],
     )
 }
 
 fn format_pause_summary(controls: &ResolvedControls, video_cfg: &VideoAudioConfig) -> String {
-    let mode_label = match controls.input_mode {
-        InputMode::Physical => "Physique (standard international W3C/scancodes)",
-        InputMode::Logical => "Logique (disposition système)",
-    };
-    format!(
-        "Clavier ({}) : {}  |  Flèches : {}  |  Mode : {}\n\
-         Sauter : {}  |  Sprinter : {}  |  Accroupir : {} (+30% précision)  |  Tirer : Clic {:?}  |  Visée Red Dot : Clic {:?}  |  Arme : 1-2 / Molette  |  Recharger : {}\n\
-         Pause : {}  |  Son : {}  |  Plein écran : F11  |  Recharger TOML : {}\n\
-         Vidéo : {}",
-        controls.layout_preset.display_name(),
-        controls.move_label,
-        if controls.allow_arrow_keys { "Oui" } else { "Non" },
-        mode_label,
-        controls.jump_label,
-        controls.sprint_label,
-        controls.crouch_label,
-        controls.fire_button,
-        controls.aim_button,
-        controls.reload_weapon_label,
-        controls.pause_label,
-        controls.mute_label,
-        controls.reload_label,
-        video_cfg.video.resolution.label(),
+    let mode_label = crate::i18n::t(match controls.input_mode {
+        InputMode::Physical => "input_mode.physical",
+        InputMode::Logical => "input_mode.logical",
+    });
+    crate::i18n::tf(
+        "controls.summary",
+        &[
+            ("layout", &controls.layout_preset.display_name()),
+            ("move_keys", &controls.move_label),
+            (
+                "arrows",
+                &crate::i18n::t(if controls.allow_arrow_keys { "layout.yes" } else { "layout.no" }),
+            ),
+            ("mode", &mode_label),
+            ("jump", &controls.jump_label),
+            ("sprint", &controls.sprint_label),
+            ("crouch", &controls.crouch_label),
+            ("fire", &format!("{:?}", controls.fire_button)),
+            ("aim", &format!("{:?}", controls.aim_button)),
+            ("reload", &controls.reload_weapon_label),
+            ("pause", &controls.pause_label),
+            ("mute", &controls.mute_label),
+            ("reload_config", &controls.reload_label),
+            ("video", video_cfg.video.resolution.label()),
+        ],
     )
 }
 
@@ -1117,10 +1121,9 @@ pub fn update_hud_gameplay(
     }
 
     if let Ok((mut text, mut color)) = text_set.p0().single_mut() {
-        **text = format!(
-            "Carte : {}   |   Chrono : {}",
-            session.map_name,
-            session.format_time_remaining()
+        **text = crate::i18n::tf(
+            "hud.timer",
+            &[("map", &session.map_name), ("time", &session.format_time_remaining())],
         );
         color.0 = if session.time_remaining <= 15.0 {
             Color::srgb(1.0, 0.44, 0.62)
@@ -1132,20 +1135,25 @@ pub fn update_hud_gameplay(
     }
 
     if let Ok(mut text) = text_set.p1().single_mut() {
-        **text = format!(
-            "Kills Équipe : {}  vs  Ennemis : {}   |   Orcs restants : {} / {}",
-            session.team_kills, session.enemy_kills, session.enemies_remaining, session.total_enemies
+        **text = crate::i18n::tf(
+            "hud.score",
+            &[
+                ("team", &session.team_kills.to_string()),
+                ("enemy", &session.enemy_kills.to_string()),
+                ("left", &session.enemies_remaining.to_string()),
+                ("total", &session.total_enemies.to_string()),
+            ],
         );
     }
 
     if let Ok(mut text) = text_set.p2().single_mut() {
-        let audio_tag = if sound.is_muted() {
-            "Son : MUET"
+        let audio_tag = crate::i18n::t(if sound.is_muted() {
+            "hud.audio_muted"
         } else if sound.is_backend_active() {
-            "Son : ON"
+            "hud.audio_on"
         } else {
-            "Son : AUTO"
-        };
+            "hud.audio_auto"
+        });
         set_text(
             &mut text,
             format!("{}  •  {}", audio_tag, video_cfg.video.resolution.label()),
@@ -1206,15 +1214,21 @@ pub fn update_hud_gameplay(
                 };
                 let (label, col) = match zone {
                     HitZone::Head => (
-                        "TÊTE !  -100% PV".to_string(),
+                        crate::i18n::t("hit.head"),
                         Color::srgba(1.0, 0.88, 0.22, alpha),
                     ),
                     HitZone::Body => (
-                        format!("{}  -{} PV", zone.label_fr(), dmg_str),
+                        crate::i18n::tf(
+                            "hit.body",
+                            &[("zone", &zone.label()), ("damage", &dmg_str)],
+                        ),
                         Color::srgba(0.50, 0.96, 1.0, alpha),
                     ),
                     HitZone::Other => (
-                        format!("{}  -{} PV (20%)", zone.label_fr(), dmg_str),
+                        crate::i18n::tf(
+                            "hit.other",
+                            &[("zone", &zone.label()), ("damage", &dmg_str)],
+                        ),
                         Color::srgba(0.84, 0.86, 0.96, alpha * 0.92),
                     ),
                 };
@@ -1437,7 +1451,7 @@ pub fn update_hud_vitals(
 
     // Nom de l'arme (flash de couleur lors d'un changement d'arme)
     if let Ok((mut text, mut color)) = texts.p2().single_mut() {
-        set_text(&mut text, wdef.name.to_uppercase());
+        set_text(&mut text, wdef.display_name().to_uppercase());
         color.0 = lerp_color(HUD_WHITE, accent, switch_flash);
     }
 
@@ -1452,22 +1466,28 @@ pub fn update_hud_vitals(
             .accuracy
             .effective_label(blaster.ads_blend, blaster.dynamic_bloom_deg);
         let sight_tag = if in_red_dot {
-            "  •  RED DOT"
+            crate::i18n::t("hud.sight_active")
         } else if wdef.ads.enabled {
-            "  •  Clic droit : Red Dot"
+            crate::i18n::t("hud.sight_hint")
         } else {
-            ""
+            String::new()
         };
         let crouch_tag = if is_crouching {
-            "  •  ACCROUPI (+30%)"
+            crate::i18n::t("hud.crouched")
         } else {
-            ""
+            String::new()
         };
         set_text(
             &mut text,
-            format!(
-                "Puissance {}  •  Cadence {}  •  Précision {}{}{}",
-                wdef.firepower.label, wdef.fire_rate.label, live_acc_label, sight_tag, crouch_tag
+            crate::i18n::tf(
+                "hud.weapon_stats",
+                &[
+                    ("power", &crate::i18n::rating(&wdef.firepower.label)),
+                    ("rate", &crate::i18n::rating(&wdef.fire_rate.label)),
+                    ("accuracy", &crate::i18n::rating(live_acc_label)),
+                    ("sight", &sight_tag),
+                    ("crouch", &crouch_tag),
+                ],
             ),
         );
         color.0 = if bloom_ratio > 0.60 {
@@ -1503,18 +1523,21 @@ pub fn update_hud_vitals(
         let key = &controls.reload_weapon_label;
         let (label, col) = if blaster.is_reloading {
             (
-                format!("RECHARGEMENT  {:.0} %", reload_pct * 100.0),
+                crate::i18n::tf(
+                    "hud.reloading",
+                    &[("percent", &format!("{:.0}", reload_pct * 100.0))],
+                ),
                 HUD_AMBER,
             )
         } else if empty {
             (
-                format!("[{}]  RECHARGER", key),
+                crate::i18n::tf("hud.reload_hint", &[("key", key)]),
                 HUD_CRITICAL.with_alpha(0.55 + 0.45 * (clock * 8.0).sin().abs()),
             )
         } else if low {
-            (format!("[{}]  RECHARGER", key), HUD_AMBER.with_alpha(0.9))
+            (crate::i18n::tf("hud.reload_hint", &[("key", key)]), HUD_AMBER.with_alpha(0.9))
         } else {
-            (format!("[{}]  RECHARGER", key), Color::NONE)
+            (crate::i18n::tf("hud.reload_hint", &[("key", key)]), Color::NONE)
         };
         set_text(&mut text, label);
         color.0 = col;
@@ -1672,28 +1695,30 @@ pub fn update_hud_overlays(
         match current_state {
             GameState::Paused => {
                 if let Ok((mut title, mut color)) = text_set.p1().single_mut() {
-                    **title = "PAUSE".to_string();
+                    **title = crate::i18n::t("pause.title");
                     color.0 = Color::srgb(1.0, 0.85, 0.28);
                 }
                 if let Ok(mut sub) = text_set.p2().single_mut() {
-                    **sub = format!(
-                        "Carte : {}  |  Temps restant : {}\nKills Équipe : {} — Kills Ennemis : {}  |  Orcs restants : {} / {}",
-                        session.map_name,
-                        session.format_time_remaining(),
-                        session.team_kills,
-                        session.enemy_kills,
-                        session.enemies_remaining,
-                        session.total_enemies
+                    **sub = crate::i18n::tf(
+                        "pause.subtitle",
+                        &[
+                            ("map", &session.map_name),
+                            ("time", &session.format_time_remaining()),
+                            ("team", &session.team_kills.to_string()),
+                            ("enemy", &session.enemy_kills.to_string()),
+                            ("left", &session.enemies_remaining.to_string()),
+                            ("total", &session.total_enemies.to_string()),
+                        ],
                     );
                 }
                 if let Ok(mut btn) = text_set.p3().single_mut() {
-                    **btn = "REPRENDRE (ENTRÉE)".to_string();
+                    **btn = crate::i18n::t("pause.resume");
                 }
             }
             GameState::MatchEnded => {
                 let outcome = session.outcome.unwrap_or(MatchOutcome::DefeatByScore);
                 if let Ok((mut title, mut color)) = text_set.p1().single_mut() {
-                    **title = outcome.headline().to_string();
+                    **title = outcome.headline();
                     color.0 = if outcome.is_victory() {
                         Color::srgb(0.36, 0.98, 0.64)
                     } else {
@@ -1701,19 +1726,21 @@ pub fn update_hud_overlays(
                     };
                 }
                 if let Ok(mut sub) = text_set.p2().single_mut() {
-                    **sub = format!(
-                        "{}\nCarte : {}  |  Kills Équipe : {} — Kills Ennemis : {}  |  Orcs restants : {} / {}  |  Durée : {}",
-                        outcome.reason_text(),
-                        session.map_name,
-                        session.team_kills,
-                        session.enemy_kills,
-                        session.enemies_remaining,
-                        session.total_enemies,
-                        session.format_time_elapsed()
+                    **sub = crate::i18n::tf(
+                        "outcome.summary",
+                        &[
+                            ("reason", &outcome.reason_text()),
+                            ("map", &session.map_name),
+                            ("team", &session.team_kills.to_string()),
+                            ("enemy", &session.enemy_kills.to_string()),
+                            ("left", &session.enemies_remaining.to_string()),
+                            ("total", &session.total_enemies.to_string()),
+                            ("duration", &session.format_time_elapsed()),
+                        ],
                     );
                 }
                 if let Ok(mut btn) = text_set.p3().single_mut() {
-                    **btn = "REJOUER CETTE CARTE (ENTRÉE)".to_string();
+                    **btn = crate::i18n::t("pause.replay");
                 }
             }
             _ => {}

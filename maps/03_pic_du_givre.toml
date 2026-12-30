@@ -71,24 +71,6 @@ spawn_pad_medieval = false
 central_crystal_pos = [0.0, 2.7, 0.0]
 snowfall_count = 520
 
-# Nuages alpins multi-strates (lenticulaires d'altitude et bancs de cumulus dérivant sur les cimes)
-clouds = [
-    [-64.00, 29.50, -52.00, 6.40, 0.68],
-    [36.00, 32.50, -60.00, 7.40, 0.54],
-    [62.00, 30.00, 24.00, 6.70, 0.64],
-    [-46.00, 34.50, 52.00, 7.80, 0.48],
-    [8.00, 36.00, -10.00, 6.00, 0.78],
-    [-68.00, 31.00, 14.00, 6.60, 0.58],
-    [-110.00, 46.00, -95.00, 10.50, 0.40],
-    [95.00, 49.00, -104.00, 11.40, 0.36],
-    [-118.00, 44.00, 64.00, 9.80, 0.44],
-    [114.00, 47.50, 72.00, 10.80, 0.38],
-    [0.00, 53.00, -132.00, 12.20, 0.32],
-    [-24.00, 51.00, 124.00, 11.00, 0.35],
-    [76.00, 41.00, -18.00, 8.60, 0.50],
-    [-82.00, 42.50, -28.00, 8.90, 0.46],
-]
-
 # Ciel atmosphérique HD (gradient Rayleigh/Mie, soleil d'hiver, parhélie 22°, cirrus et brume de vallée)
 [environment.sky]
 enabled = true
@@ -100,7 +82,10 @@ sun_azimuth_deg = 34.0
 sun_elevation_deg = 25.0
 sun_color = [1.00, 0.96, 0.88]
 sun_illuminance = 16200.0
-cirrus_intensity = 0.76
+cirrus_intensity = 0.60
+cumulus_coverage = 0.38
+cloud_seed = 11
+sky_gain = 1.12
 sun_halo = true
 fog_enabled = true
 fog_color = [0.79, 0.88, 0.97, 0.82]
@@ -115,6 +100,17 @@ ice_patches = 42
 frosted_thickets = 78
 snowy_grasses = 148
 rocky_outcrops = 52
+
+# Vie du village : cheminées fumantes et quelques choucas autour des cimes
+[environment.garden]
+birds = 8
+chimneys = [
+    [-5.8, 12.6, -51.58],
+    [-44.8, 9.0, -21.6],
+    [44.8, 9.0, -21.6],
+    [-44.6, 8.7, 28.5],
+    [44.6, 8.7, 28.5],
+]
 
 # ==============================================================================
 # Matériaux PBR haute finesse (Neige cristalline, Glace fracturée, Granit, Bois, Sapins)
@@ -131,7 +127,7 @@ base_color_texture = "procedural:fine_snow_diff"
 normal_map_texture = "procedural:fine_snow_nor"
 arm_texture = "procedural:fine_snow_arm"
 color = [0.93, 0.96, 1.00]
-uv_tile_meters = 1.75
+uv_tile_meters = 2.0  # sous-multiple de tile_size : raccords invisibles
 
 [environment.materials.snow_trim]
 base_color_texture = "procedural:fine_snow_diff"
@@ -141,9 +137,9 @@ color = [0.98, 0.99, 1.00]
 uv_tile_meters = 1.45
 
 [environment.materials.snow_roof]
-base_color_texture = "textures/medieval/roof_slates_02/diff.jpg"
-normal_map_texture = "textures/medieval/roof_slates_02/nor_gl.jpg"
-arm_texture = "textures/medieval/roof_slates_02/arm.jpg"
+base_color_texture = "procedural:fine_snow_diff"
+normal_map_texture = "procedural:fine_snow_nor"
+arm_texture = "procedural:fine_snow_arm"
 color = [0.91, 0.95, 1.00]
 uv_tile_meters = 1.65
 
@@ -153,7 +149,7 @@ normal_map_texture = "textures/medieval/monastery_stone_floor/nor_gl.jpg"
 arm_texture = "textures/medieval/monastery_stone_floor/arm.jpg"
 color = [0.76, 0.91, 0.99]
 metallic = 0.08
-uv_tile_meters = 1.85
+uv_tile_meters = 2.0  # sous-multiple de tile_size : raccords invisibles
 
 [environment.materials.ice_block]
 base_color_texture = "procedural:glacial_ice_diff"
@@ -168,7 +164,7 @@ base_color_texture = "textures/medieval/cobblestone_floor_02/diff.jpg"
 normal_map_texture = "textures/medieval/cobblestone_floor_02/nor_gl.jpg"
 arm_texture = "textures/medieval/cobblestone_floor_02/arm.jpg"
 color = [0.85, 0.90, 0.96]
-uv_tile_meters = 1.75
+uv_tile_meters = 2.0  # sous-multiple de tile_size : raccords invisibles
 
 [environment.materials.alpine_stone]
 base_color_texture = "textures/medieval/rustic_stone_wall/diff.jpg"

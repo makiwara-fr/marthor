@@ -45,22 +45,25 @@ move_penalty_multiplier = 1.25
 air_penalty_multiplier = 1.60
 
 [skin]
-model_path = "models/whimsical_blaster.glb"
-model_scale = 0.30
-viewmodel_offset = [0.30, -0.30, -0.56]
-model_local_offset = [0.0, -0.10, 0.0]
-rotation_y_deg = 180.0
-rainbow_prism = true
-muzzle_ring = true
+# Accélérateur à plasma généré par tools/build_chroma_blaster.py : le coeur d'énergie, l'anneau de bouche
+# et les liserés lumineux font partie du modèle et prennent la couleur du prochain tir.
+model_path = "models/chroma_blaster.glb"
+model_scale = 1.0
+viewmodel_offset = [0.21, -0.185, -0.42]
+model_local_offset = [0.0, 0.0, 0.0]
+rotation_y_deg = 0.0
+rainbow_prism = false
+muzzle_ring = false
+muzzle_offset = [0.0, 0.004, -0.46]
 
 [skin.hands]
 enabled = true
-right_grip_offset = [0.0, -0.062, -0.010]
-right_grip_euler_deg = [-12.0, -8.0, 6.0]
-grip_half_width = 0.028
-left_grip_offset = [0.0, -0.038, -0.195]
-left_grip_euler_deg = [6.0, 14.0, -10.0]
-forend_half_width = 0.072
+right_grip_offset = [0.0, -0.068, 0.056]
+right_grip_euler_deg = [-14.0, -7.0, 5.0]
+grip_half_width = 0.017
+left_grip_offset = [0.0, -0.050, -0.235]
+left_grip_euler_deg = [7.0, 12.0, -8.0]
+forend_half_width = 0.029
 
 [animation]
 equip_duration_secs = 0.38

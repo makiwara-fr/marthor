@@ -1,0 +1,112 @@
+# ==============================================================================
+# Marthor - English texts (default / fallback language)
+# ==============================================================================
+# Placeholders look like {name}. Every key present here must also exist in fr.toml.
+# To add a language, copy this file to locales/<code>.toml (e.g. de.toml) and translate it;
+# it is picked automatically when the computer's language matches (or via `language` in
+# config/video_audio.toml).
+
+[window]
+title = "Marthor — Colorful FPS ({resolution})"
+
+[console]
+banner = "=== Marthor ===\n  Language : {language}\n  Video    : {resolution} ({window_mode})\n  Keyboard : {layout} (mode {input_mode})\n  Maps     : {maps} available in maps/\n  Weapons  : {weapons} available in weapons/\n  Configs  : config/controls.toml & config/video_audio.toml"
+
+[layout]
+custom = "Custom"
+yes = "Yes"
+no = "No"
+
+[input_mode]
+physical = "Physical (W3C international standard / scancodes)"
+logical = "Logical (system layout)"
+
+[hud]
+timer = "Map: {map}   |   Timer: {time}"
+score = "Team kills: {team}  vs  Enemies: {enemy}   |   Orcs left: {left} / {total}"
+health = "HEALTH"
+weapon_stats = "Power {power}  •  Rate {rate}  •  Accuracy {accuracy}{sight}{crouch}"
+sight_active = "  •  RED DOT"
+sight_hint = "  •  Right click: Red Dot"
+crouched = "  •  CROUCHING (+30%)"
+reload_hint = "[{key}]  RELOAD"
+reloading = "RELOADING  {percent} %"
+audio_muted = "Sound: MUTED"
+audio_on = "Sound: ON"
+audio_auto = "Sound: AUTO"
+
+[hit]
+head = "HEAD!  -100% HP"
+body = "{zone}  -{damage} HP"
+other = "{zone}  -{damage} HP (20%)"
+
+[zone]
+head = "HEAD"
+body = "BODY"
+other = "LIMB"
+
+[mapselect]
+title = "MARTHOR — CHOOSE A MAP"
+objective = "Objective: eliminate every Orc before time runs out!\nIf time runs out, your team wins if it has more kills than the enemies."
+launch = "START SELECTED MAP (ENTER)"
+card_title = "{index}. {name}   [Duration: {duration}  •  {enemies} enemies]"
+card_details = "Environment: {size}m × {size}m ({obstacles} obstacles)  |  {spawns} enemy spawn points  |  Click to play"
+
+[controls]
+short = "Controls: {move_keys} ({layout})  |  Jump: {jump}  |  Crouch: {crouch}  |  Fire: {fire} click  |  Aim: {aim} click  |  Weapon: 1-2 / Wheel  |  Reload: {reload}  |  Video: {video}"
+summary = "Keyboard ({layout}): {move_keys}  |  Arrows: {arrows}  |  Mode: {mode}\nJump: {jump}  |  Sprint: {sprint}  |  Crouch: {crouch} (+30% accuracy)  |  Fire: {fire} click  |  Red Dot aim: {aim} click  |  Weapon: 1-2 / Wheel  |  Reload: {reload}\nPause: {pause}  |  Sound: {mute}  |  Fullscreen: F11  |  Reload TOML: {reload_config}\nVideo: {video}"
+
+[pause]
+title = "PAUSE"
+subtitle = "Map: {map}  |  Time left: {time}\nTeam kills: {team} — Enemy kills: {enemy}  |  Orcs left: {left} / {total}"
+resume = "RESUME (ENTER)"
+replay = "REPLAY THIS MAP (ENTER)"
+change_map = "CHOOSE A MAP (TAB)"
+
+[outcome]
+victory = "VICTORY!"
+defeat = "DEFEAT!"
+victory_all_eliminated = "Every enemy on the map has been eliminated!"
+victory_by_score = "Time's up — Your team has more kills than the enemies!"
+defeat_by_score = "Time's up — Your team does not have more kills than the enemies."
+summary = "{reason}\nMap: {map}  |  Team kills: {team} — Enemy kills: {enemy}  |  Orcs left: {left} / {total}  |  Duration: {duration}"
+
+[toast]
+sound_off = "Sound off (press M to turn it back on)"
+sound_on = "Sound on!"
+config_reloaded = "TOML config reloaded: {layout} | {video}"
+map_started = "Map “{map}” — Eliminate the {enemies} Orcs in {duration}!"
+respawn = "HP at 0! Respawning at the team point — Kills: Team {team} / Enemies {enemy}"
+weapon_equipped = "Weapon equipped: {weapon}{hint}"
+weapon_ads_hint = "  [Right click: Red Dot aim]"
+weapon_new = "New weapon equipped: {weapon}!"
+weapon_picked = "Weapon picked up: {weapon} (full magazine!)"
+
+# Weapon qualifiers written in weapons/*.toml (key = lowercase value)
+[rating]
+forte = "Strong"
+moyenne = "Medium"
+bonne = "Good"
+excellente = "Excellent"
+faible = "Low"
+
+# Names and descriptions of maps (maps/*.toml) and weapons (weapons/*.toml), by id
+[map.cour_chromatique]
+name = "Chromatic Courtyard"
+description = "Sunlit 64m x 64m arena with a central bandstand, flowered walls, blossoming trees and a cumulus sky."
+
+[map.rustik]
+name = "Rustik"
+description = "Realistic 128m x 128m fortified medieval town: gothic statue square, north keep, covered market, half-timbered houses, ramparts and watchtowers, under a late-afternoon autumn sky."
+
+[map.pic_du_givre]
+name = "Frost Peak"
+description = "HD snowy alpine resort of 144m x 144m ringed by rocky peaks: atmospheric sky and sun halo, fine PBR textures, frosted thickets, snow-covered grass and random snow patches."
+
+[weapon.fusil_chromatique]
+name = "Chromatic Rifle"
+description = "The versatile chromatic rifle: powerful, accurate and fitted with a 25-orb magazine."
+
+[weapon.hk416f]
+name = "HK416F"
+description = "HK416F assault rifle with a red-dot sight and a 30-round STANAG magazine. Very accurate when aiming down the Red Dot, but its accuracy degrades if the sustained rate of fire is too high."

@@ -1,0 +1,150 @@
+name: Release
+
+# Runs when a GitHub release (or pre-release) is published.
+# The tag must look like X.Y.Z or X.Y.Z-<suffix>.A  (e.g. 1.2.3, 1.2.3-beta.1).
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  DATA_DIRS: assets config maps weapons locales
+
+jobs:
+  validate:
+    name: Validate tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      # Releases have no branch filter, so check the tagged commit is on master.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require release commit to be on master
+        run: |
+          git fetch origin master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Release commit $GITHUB_SHA is not on the master branch"
+            exit 1
+          fi
+      - id: check
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+\.[0-9]+)?$ ]]; then
+            echo "::error::Release tag '$TAG' must match X.Y.Z or X.Y.Z-<suffix>.A"
+            exit 1
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+  # Task 1: tests on Linux, Windows and macOS (in parallel)
+  test:
+    name: Test (${{ matrix.os }})
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release --locked
+
+  # Task 2: bundle the application on each OS (in parallel with the tests)
+  bundle:
+    name: Bundle (${{ matrix.os }})
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x86_64
+          - os: windows-latest
+            label: windows-x86_64
+          - os: macos-latest
+            label: macos-arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      LABEL: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+
+      # The game reads assets/, config/, maps/, weapons/ and locales/ next to the executable.
+      - name: Stage files
+        shell: bash
+        run: |
+          STAGE="Marthor-$VERSION-$LABEL"
+          mkdir -p "$STAGE"
+          for d in $DATA_DIRS; do cp -R "$d" "$STAGE/"; done
+          cp README.md "$STAGE/"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp target/release/marthor.exe "$STAGE/"
+          else
+            cp target/release/marthor "$STAGE/"
+          fi
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Package (Linux .tar.gz)
+        if: runner.os == 'Linux'
+        run: tar -czf "$STAGE.tar.gz" "$STAGE"
+
+      - name: Package (Windows .zip with marthor.exe)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "$env:STAGE" -DestinationPath "$env:STAGE.zip"
+
+      - name: Package (macOS .dmg)
+        if: runner.os == 'macOS'
+        run: |
+          cat > "$STAGE/Marthor.command" <<'SH'
+          #!/bin/bash
+          cd "$(dirname "$0")" && exec ./marthor
+          SH
+          chmod +x "$STAGE/Marthor.command" "$STAGE/marthor"
+          hdiutil create -volname "Marthor $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$STAGE.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.STAGE }}
+          path: |
+            ${{ env.STAGE }}.tar.gz
+            ${{ env.STAGE }}.zip
+            ${{ env.STAGE }}.dmg
+          if-no-files-found: error
+
+  # Task 3: attach the packages to the GitHub release (only if tests and bundles passed)
+  publish:
+    name: Upload to release
+    needs: [test, bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"

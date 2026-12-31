@@ -736,7 +736,9 @@ fn find_ancestor_orc_entity(
     parents: &Query<&ChildOf>,
     orcs: &Query<&EnemyOrc>,
 ) -> Option<Entity> {
-    for _ in 0..12 {
+    // Les os des mains sont à ~12 niveaux sous l'entité Orc (SceneRoot + racine glTF + armature) :
+    // la limite doit rester confortablement au-dessus de la profondeur réelle du squelette.
+    for _ in 0..32 {
         if orcs.contains(current) {
             return Some(current);
         }
@@ -3036,6 +3038,11 @@ mod tests {
         .register_type::<Mesh3d>()
         .register_type::<MeshMaterial3d<StandardMaterial>>()
         .register_type::<bevy::render::primitives::Aabb>()
+        .register_type::<bevy::animation::AnimationTarget>()
+        .register_type::<bevy::animation::AnimationPlayer>()
+        .register_type::<bevy::render::mesh::morph::MorphWeights>()
+        .register_type::<bevy::render::mesh::morph::MeshMorphWeights>()
+        .register_type::<bevy::render::mesh::skinning::SkinnedMesh>()
         .init_asset::<Mesh>()
         .init_asset::<Shader>()
         .init_asset::<StandardMaterial>()

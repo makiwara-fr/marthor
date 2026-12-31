@@ -88,6 +88,18 @@ impl SoundEngine {
                 .ok();
         }
 
+        #[cfg(target_os = "macos")]
+        {
+            let shared_thread = Arc::clone(&shared);
+            let active_flag = Arc::clone(&backend_active);
+            std::thread::Builder::new()
+                .name("marthor-audio".to_string())
+                .spawn(move || {
+                    macos_coreaudio::run_audio_thread(shared_thread, active_flag);
+                })
+                .ok();
+        }
+
         Self {
             shared,
             backend_active,
@@ -301,6 +313,41 @@ fn synth_music_sample(music_time: f32) -> f32 {
     (bell * 0.10 + bass * 0.08) * env
 }
 
+/// Mixe `out.len() / channels` frames (entrelacées) depuis l'état partagé.
+/// Commun à tous les backends (PulseAudio, CoreAudio) et testable sans carte son.
+fn mix_chunk(
+    state: &mut SharedAudioState,
+    music_time: &mut f32,
+    sample_rate: f32,
+    channels: usize,
+    out: &mut [f32],
+) {
+    let channels = channels.max(1);
+    let dt = 1.0 / sample_rate;
+    let vols = state.volumes;
+    let audible = vols.enabled && !vols.muted && vols.master > 0.001;
+    for frame in out.chunks_mut(channels) {
+        let mut mix = 0.0f32;
+        if audible {
+            if vols.music > 0.001 {
+                mix += synth_music_sample(*music_time) * vols.music;
+            }
+            if vols.sfx > 0.001 {
+                for v in &state.voices {
+                    mix += synth_voice(v) * vols.sfx;
+                }
+            }
+            mix = (mix * vols.master).clamp(-0.92, 0.92);
+        }
+        for v in &mut state.voices {
+            v.elapsed += dt;
+        }
+        *music_time += dt;
+        frame.fill(mix);
+    }
+    state.voices.retain(|v| v.elapsed < v.duration);
+}
+
 fn pseudo_noise(x: f32) -> f32 {
     ((x * 12.9898).sin() * 43_758.547).fract() * 2.0 - 1.0
 }
@@ -316,7 +363,7 @@ mod linux_pulse {
 
     use libloading::Library;
 
-    use super::{SharedAudioState, synth_music_sample, synth_voice};
+    use super::{SharedAudioState, mix_chunk};
 
     const SAMPLE_RATE: u32 = 44_100;
     const CHANNELS: u8 = 2;
@@ -420,45 +467,21 @@ mod linux_pulse {
         active_flag.store(true, Ordering::Relaxed);
 
         let mut buffer = vec![0.0f32; FRAMES_PER_CHUNK * CHANNELS as usize];
-        let dt = 1.0 / SAMPLE_RATE as f32;
         let mut music_time = 0.0f32;
 
         loop {
-            let volumes = {
+            {
                 let Ok(mut state) = shared.lock() else {
                     break;
                 };
-                let vols = state.volumes;
-                for frame in 0..FRAMES_PER_CHUNK {
-                    let mut mix = 0.0f32;
-                    if vols.enabled && !vols.muted && vols.master > 0.001 {
-                        if vols.music > 0.001 {
-                            mix += synth_music_sample(music_time) * vols.music;
-                        }
-                        if vols.sfx > 0.001 {
-                            for v in &mut state.voices {
-                                mix += synth_voice(v) * vols.sfx;
-                                v.elapsed += dt;
-                            }
-                        } else {
-                            for v in &mut state.voices {
-                                v.elapsed += dt;
-                            }
-                        }
-                        mix = (mix * vols.master).clamp(-0.92, 0.92);
-                    } else {
-                        for v in &mut state.voices {
-                            v.elapsed += dt;
-                        }
-                    }
-                    music_time += dt;
-                    buffer[frame * 2] = mix;
-                    buffer[frame * 2 + 1] = mix;
-                }
-                state.voices.retain(|v| v.elapsed < v.duration);
-                vols
-            };
-            let _ = volumes;
+                mix_chunk(
+                    &mut state,
+                    &mut music_time,
+                    SAMPLE_RATE as f32,
+                    CHANNELS as usize,
+                    &mut buffer,
+                );
+            }
 
             let res = unsafe {
                 pa_write(
@@ -477,5 +500,196 @@ mod linux_pulse {
         unsafe {
             pa_free(handle);
         }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod macos_coreaudio {
+    use std::sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    };
+
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
+
+    use super::{SharedAudioState, mix_chunk};
+
+    fn build_stream<T>(
+        device: &cpal::Device,
+        config: &StreamConfig,
+        shared: Arc<Mutex<SharedAudioState>>,
+        active_flag: Arc<AtomicBool>,
+    ) -> Result<Stream, cpal::BuildStreamError>
+    where
+        T: SizedSample + FromSample<f32>,
+    {
+        let channels = config.channels as usize;
+        let rate = config.sample_rate.0 as f32;
+        let mut music_time = 0.0f32;
+        let mut scratch: Vec<f32> = Vec::new();
+        let err_flag = active_flag;
+        device.build_output_stream(
+            config,
+            move |data: &mut [T], _| {
+                scratch.resize(data.len(), 0.0);
+                match shared.lock() {
+                    Ok(mut state) => {
+                        mix_chunk(&mut state, &mut music_time, rate, channels, &mut scratch)
+                    }
+                    Err(_) => scratch.fill(0.0),
+                }
+                for (dst, src) in data.iter_mut().zip(scratch.iter()) {
+                    *dst = T::from_sample(*src);
+                }
+            },
+            move |_err| err_flag.store(false, Ordering::Relaxed),
+            None,
+        )
+    }
+
+    /// `cpal::Stream` n'est pas `Send` sur macOS : il vit et meurt dans ce thread.
+    pub fn run_audio_thread(shared: Arc<Mutex<SharedAudioState>>, active_flag: Arc<AtomicBool>) {
+        let host = cpal::default_host();
+        let Some(device) = host.default_output_device() else {
+            return;
+        };
+        let Ok(supported) = device.default_output_config() else {
+            return;
+        };
+        let format = supported.sample_format();
+        let config: StreamConfig = supported.into();
+        let stream = match format {
+            SampleFormat::F32 => build_stream::<f32>(&device, &config, shared, active_flag.clone()),
+            SampleFormat::I16 => build_stream::<i16>(&device, &config, shared, active_flag.clone()),
+            SampleFormat::U16 => build_stream::<u16>(&device, &config, shared, active_flag.clone()),
+            SampleFormat::I32 => build_stream::<i32>(&device, &config, shared, active_flag.clone()),
+            _ => return,
+        };
+        let Ok(stream) = stream else {
+            return;
+        };
+        if stream.play().is_err() {
+            return;
+        }
+        active_flag.store(true, Ordering::Relaxed);
+        // Garde le flux en vie pour toute la durée du processus.
+        loop {
+            std::thread::park();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(enabled: bool) -> SharedAudioState {
+        SharedAudioState {
+            volumes: VolumeState {
+                enabled,
+                muted: false,
+                master: 1.0,
+                sfx: 1.0,
+                music: 0.0,
+            },
+            voices: Vec::new(),
+        }
+    }
+
+    fn voice(kind: SoundEffect, duration: f32) -> ActiveVoice {
+        ActiveVoice { kind, elapsed: 0.0, duration, pitch_scale: 1.0 }
+    }
+
+    #[test]
+    fn mix_chunk_produces_sound_for_active_voice() {
+        let mut st = state(true);
+        st.voices.push(voice(SoundEffect::BlasterPew, 0.16));
+        let mut t = 0.0;
+        let mut buf = vec![0.0f32; 512 * 2];
+        mix_chunk(&mut st, &mut t, 44_100.0, 2, &mut buf);
+        assert!(buf.iter().any(|s| s.abs() > 1e-4), "buffer should not be silent");
+        assert!(buf.iter().all(|s| s.abs() <= 0.92 && s.is_finite()));
+    }
+
+    #[test]
+    fn mix_chunk_duplicates_mono_mix_on_all_channels() {
+        let mut st = state(true);
+        st.voices.push(voice(SoundEffect::Jump, 0.18));
+        let mut t = 0.0;
+        for channels in [1usize, 2, 6] {
+            let mut st = SharedAudioState { volumes: st.volumes, voices: vec![voice(SoundEffect::Jump, 0.18)] };
+            let mut buf = vec![0.0f32; 64 * channels];
+            mix_chunk(&mut st, &mut t, 48_000.0, channels, &mut buf);
+            for frame in buf.chunks(channels) {
+                assert!(frame.iter().all(|s| *s == frame[0]));
+            }
+        }
+    }
+
+    #[test]
+    fn mix_chunk_is_silent_when_disabled_or_muted() {
+        let mut st = state(false);
+        st.voices.push(voice(SoundEffect::Jump, 0.18));
+        let mut t = 0.0;
+        let mut buf = vec![1.0f32; 256];
+        mix_chunk(&mut st, &mut t, 44_100.0, 2, &mut buf);
+        assert!(buf.iter().all(|s| *s == 0.0));
+
+        let mut st = state(true);
+        st.volumes.muted = true;
+        st.voices.push(voice(SoundEffect::Jump, 0.18));
+        mix_chunk(&mut st, &mut t, 44_100.0, 2, &mut buf);
+        assert!(buf.iter().all(|s| *s == 0.0));
+    }
+
+    #[test]
+    fn mix_chunk_retires_finished_voices_and_advances_music_time() {
+        let mut st = state(true);
+        st.voices.push(voice(SoundEffect::AdsToggle, 0.001));
+        st.voices.push(voice(SoundEffect::WaveFanfare, 5.0));
+        let mut t = 0.0;
+        let mut buf = vec![0.0f32; 512];
+        mix_chunk(&mut st, &mut t, 44_100.0, 2, &mut buf);
+        assert_eq!(st.voices.len(), 1);
+        assert!((t - 256.0 / 44_100.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn mix_chunk_includes_music_when_enabled() {
+        let mut st = state(true);
+        st.volumes.music = 1.0;
+        let mut t = 0.05;
+        let mut buf = vec![0.0f32; 1024];
+        mix_chunk(&mut st, &mut t, 44_100.0, 2, &mut buf);
+        assert!(buf.iter().any(|s| s.abs() > 1e-4));
+    }
+
+    #[test]
+    fn engine_queues_and_mutes() {
+        let engine = SoundEngine::start(&AudioSettings {
+            enabled: true,
+            ..Default::default()
+        });
+        engine.play(SoundEffect::PaintSplash);
+        engine.play_pitched(SoundEffect::Jump, 100.0);
+        {
+            let st = engine.shared.lock().unwrap();
+            assert_eq!(st.voices.len(), 2);
+            assert!((st.voices[1].pitch_scale - 1.35).abs() < 1e-6);
+        }
+        assert!(engine.toggle_mute());
+        assert!(engine.is_muted());
+        engine.play(SoundEffect::Jump);
+        assert_eq!(engine.shared.lock().unwrap().voices.len(), 2);
+    }
+
+    #[test]
+    fn engine_caps_concurrent_voices() {
+        let engine = SoundEngine::start(&AudioSettings { enabled: true, ..Default::default() });
+        for _ in 0..50 {
+            engine.play(SoundEffect::BlasterPew);
+        }
+        assert!(engine.shared.lock().unwrap().voices.len() <= 20);
     }
 }

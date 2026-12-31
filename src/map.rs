@@ -778,22 +778,38 @@ struct ResolvedMaterial {
     tint_by_block: bool,
 }
 
+type TintCache = HashMap<(AssetId<StandardMaterial>, [u32; 3]), Handle<StandardMaterial>>;
+
 impl ResolvedMaterial {
-    /// Matériau partagé, ou copie teintée si la définition demande `tint_by_block`.
+    /// Matériau partagé, ou copie teintée dédupliquée par couleur si `tint_by_block` est actif.
     fn handle_for(
         &self,
         tint: Color,
         materials: &mut Assets<StandardMaterial>,
+        tint_cache: &mut TintCache,
     ) -> Handle<StandardMaterial> {
+        if !self.tint_by_block {
+            return self.handle.clone();
+        }
+        let srgb = tint.to_srgba();
+        let key = (
+            self.handle.id(),
+            [srgb.red.to_bits(), srgb.green.to_bits(), srgb.blue.to_bits()],
+        );
+        if let Some(cached) = tint_cache.get(&key) {
+            return cached.clone();
+        }
         match materials.get(&self.handle) {
-            Some(base) if self.tint_by_block => {
+            Some(base) => {
                 let tinted = StandardMaterial {
                     base_color: tint,
                     ..base.clone()
                 };
-                materials.add(tinted)
+                let handle = materials.add(tinted);
+                tint_cache.insert(key, handle.clone());
+                handle
             }
-            _ => self.handle.clone(),
+            None => self.handle.clone(),
         }
     }
 }
@@ -1117,6 +1133,7 @@ pub fn spawn_map_environment(
 
     let mut tracked_assets: Vec<UntypedHandle> = Vec::new();
     let mut mipmap_images: Vec<AssetId<Image>> = Vec::new();
+    let mut tint_cache: TintCache = HashMap::new();
     let mat_lib = build_material_library(
         env,
         materials,
@@ -1176,24 +1193,131 @@ pub fn spawn_map_environment(
         .as_deref()
         .and_then(|k| mat_lib.get(k).cloned());
 
-    let tile_mesh_a = meshes.add(build_box_mapped_cuboid(
-        Vec3::new(actual_tile, 0.2, actual_tile),
-        floor_a.uv_tile_meters,
-    ));
-    let tile_mesh_b = meshes.add(build_box_mapped_cuboid(
-        Vec3::new(actual_tile, 0.2, actual_tile),
-        floor_b.uv_tile_meters,
-    ));
-    let tile_mesh_center = meshes.add(build_box_mapped_cuboid(
-        Vec3::new(actual_tile, 0.2, actual_tile),
-        floor_center.uv_tile_meters,
-    ));
-    let tile_mesh_road = floor_road.as_ref().map(|r| {
-        meshes.add(build_box_mapped_cuboid(
-            Vec3::new(actual_tile, 0.2, actual_tile),
-            r.uv_tile_meters,
-        ))
-    });
+    struct FloorBatch {
+        positions: Vec<[f32; 3]>,
+        normals: Vec<[f32; 3]>,
+        uvs: Vec<[f32; 2]>,
+        indices: Vec<u32>,
+        uv_tile: f32,
+        material: Handle<StandardMaterial>,
+    }
+
+    impl FloorBatch {
+        fn new(uv_tile: f32, material: Handle<StandardMaterial>) -> Self {
+            Self {
+                positions: Vec::new(),
+                normals: Vec::new(),
+                uvs: Vec::new(),
+                indices: Vec::new(),
+                uv_tile: uv_tile.max(0.25),
+                material,
+            }
+        }
+
+        fn push_tile(&mut self, cx: f32, cz: f32, tile_size: f32) {
+            let hx = tile_size * 0.5;
+            let hz = tile_size * 0.5;
+            let hy = 0.1;
+            let cy = -0.1;
+            let uv_tile = self.uv_tile;
+            // Face supérieure (+Y) + 4 côtés pour garder exactement l'épaisseur du sol
+            let faces: [(Vec3, [Vec3; 4]); 5] = [
+                (
+                    Vec3::Y,
+                    [
+                        Vec3::new(-hx, hy, hz),
+                        Vec3::new(hx, hy, hz),
+                        Vec3::new(hx, hy, -hz),
+                        Vec3::new(-hx, hy, -hz),
+                    ],
+                ),
+                (
+                    Vec3::Z,
+                    [
+                        Vec3::new(-hx, -hy, hz),
+                        Vec3::new(hx, -hy, hz),
+                        Vec3::new(hx, hy, hz),
+                        Vec3::new(-hx, hy, hz),
+                    ],
+                ),
+                (
+                    Vec3::NEG_Z,
+                    [
+                        Vec3::new(hx, -hy, -hz),
+                        Vec3::new(-hx, -hy, -hz),
+                        Vec3::new(-hx, hy, -hz),
+                        Vec3::new(hx, hy, -hz),
+                    ],
+                ),
+                (
+                    Vec3::X,
+                    [
+                        Vec3::new(hx, -hy, hz),
+                        Vec3::new(hx, -hy, -hz),
+                        Vec3::new(hx, hy, -hz),
+                        Vec3::new(hx, hy, hz),
+                    ],
+                ),
+                (
+                    Vec3::NEG_X,
+                    [
+                        Vec3::new(-hx, -hy, -hz),
+                        Vec3::new(-hx, -hy, hz),
+                        Vec3::new(-hx, hy, hz),
+                        Vec3::new(-hx, hy, -hz),
+                    ],
+                ),
+            ];
+            let offset = Vec3::new(cx, cy, cz);
+            for (n, verts) in faces {
+                let base = self.positions.len() as u32;
+                let n_arr = n.to_array();
+                for p in verts {
+                    let uv = if n.y.abs() > 0.5 {
+                        [p.x / uv_tile, p.z / uv_tile]
+                    } else if n.x.abs() > 0.5 {
+                        [p.z / uv_tile, -p.y / uv_tile]
+                    } else {
+                        [p.x / uv_tile, -p.y / uv_tile]
+                    };
+                    self.positions.push((p + offset).to_array());
+                    self.normals.push(n_arr);
+                    self.uvs.push(uv);
+                }
+                self.indices
+                    .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+            }
+        }
+
+        fn spawn(self, commands: &mut Commands, meshes: &mut Assets<Mesh>) {
+            if self.positions.is_empty() {
+                return;
+            }
+            let mut mesh = Mesh::new(
+                PrimitiveTopology::TriangleList,
+                RenderAssetUsages::default(),
+            );
+            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
+            mesh.insert_indices(Indices::U32(self.indices));
+            let _ = mesh.generate_tangents();
+            commands.spawn((
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(self.material),
+                Transform::IDENTITY,
+                MapEntity,
+            ));
+        }
+    }
+
+    let mut batch_a = FloorBatch::new(floor_a.uv_tile_meters, floor_a.handle.clone());
+    let mut batch_b = FloorBatch::new(floor_b.uv_tile_meters, floor_b.handle.clone());
+    let mut batch_center =
+        FloorBatch::new(floor_center.uv_tile_meters, floor_center.handle.clone());
+    let mut batch_road = floor_road
+        .as_ref()
+        .map(|r| FloorBatch::new(r.uv_tile_meters, r.handle.clone()));
 
     let center_r = env.floor_center_radius.max(0.0);
     let road_hw = env.floor_road_half_width.max(0.0);
@@ -1205,29 +1329,29 @@ pub fn spawn_map_environment(
             let is_center = x.abs() <= center_r && z.abs() <= center_r;
             let is_road = road_hw > 0.0 && (x.abs() <= road_hw || z.abs() <= road_hw);
 
-            let (mesh, mat) = if is_center {
-                (tile_mesh_center.clone(), floor_center.handle.clone())
+            if is_center {
+                batch_center.push_tile(x, z, actual_tile);
             } else if is_road {
-                if let (Some(rm), Some(r)) = (&tile_mesh_road, &floor_road) {
-                    (rm.clone(), r.handle.clone())
+                if let Some(ref mut br) = batch_road {
+                    br.push_tile(x, z, actual_tile);
                 } else if (gx + gz) % 2 == 0 {
-                    (tile_mesh_a.clone(), floor_a.handle.clone())
+                    batch_a.push_tile(x, z, actual_tile);
                 } else {
-                    (tile_mesh_b.clone(), floor_b.handle.clone())
+                    batch_b.push_tile(x, z, actual_tile);
                 }
             } else if (gx + gz) % 2 == 0 {
-                (tile_mesh_a.clone(), floor_a.handle.clone())
+                batch_a.push_tile(x, z, actual_tile);
             } else {
-                (tile_mesh_b.clone(), floor_b.handle.clone())
-            };
-
-            commands.spawn((
-                Mesh3d(mesh),
-                MeshMaterial3d(mat),
-                Transform::from_xyz(x, -0.1, z),
-                MapEntity,
-            ));
+                batch_b.push_tile(x, z, actual_tile);
+            }
         }
+    }
+
+    batch_a.spawn(commands, meshes);
+    batch_b.spawn(commands, meshes);
+    batch_center.spawn(commands, meshes);
+    if let Some(br) = batch_road {
+        br.spawn(commands, meshes);
     }
 
     // 2. Zone visuelle du point de respawn du joueur et de son équipe
@@ -1331,7 +1455,7 @@ pub fn spawn_map_environment(
         let (wall_mesh, wall_mat_handle) = if let Some(ref wm) = custom_wall_mat {
             (
                 meshes.add(build_box_mapped_cuboid(size, wm.uv_tile_meters)),
-                wm.handle_for(wall_color, materials),
+                wm.handle_for(wall_color, materials, &mut tint_cache),
             )
         } else {
             (
@@ -1354,7 +1478,7 @@ pub fn spawn_map_environment(
         let (trim_mesh, trim_mat_handle) = if let Some(ref tm) = custom_wall_trim {
             (
                 meshes.add(build_box_mapped_cuboid(trim_size, tm.uv_tile_meters)),
-                tm.handle_for(trim_color, materials),
+                tm.handle_for(trim_color, materials, &mut tint_cache),
             )
         } else {
             (
@@ -1440,7 +1564,7 @@ pub fn spawn_map_environment(
 
         let mat_handle = resolved_mat
             .as_ref()
-            .map(|m| m.handle_for(rgb(block.color), materials))
+            .map(|m| m.handle_for(rgb(block.color), materials, &mut tint_cache))
             .unwrap_or_else(|| {
                 materials.add(StandardMaterial {
                     base_color: rgb(block.color),
@@ -1520,7 +1644,11 @@ pub fn spawn_map_environment(
                     let (t_mesh, t_mat) = if let Some(ref tm) = trim_mat {
                         (
                             meshes.add(build_box_mapped_cuboid(trim_size, tm.uv_tile_meters)),
-                            tm.handle_for(rgb(block.trim_color.unwrap_or(block.color)), materials),
+                            tm.handle_for(
+                                rgb(block.trim_color.unwrap_or(block.color)),
+                                materials,
+                                &mut tint_cache,
+                            ),
                         )
                     } else {
                         (

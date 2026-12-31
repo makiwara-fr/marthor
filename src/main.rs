@@ -49,7 +49,7 @@ use player::{
     ToastMessage, UnfreezeProgress, handle_pause_and_shortcuts, player_look, player_move,
     spawn_player,
 };
-use texture_mipmaps::generate_loaded_texture_mipmaps;
+use texture_mipmaps::{MipmapReadySet, generate_loaded_texture_mipmaps};
 use weapon::{
     WeaponCatalog, animate_weapon_viewmodel, attach_weapon_articulated_parts,
     handle_weapon_fire_and_reload, sync_equipped_weapon_skin, update_projectiles,
@@ -133,6 +133,7 @@ fn main() {
         .init_resource::<ToastMessage>()
         .init_resource::<UnfreezeProgress>()
         .init_resource::<ProceduralSceneryCache>()
+        .init_resource::<MipmapReadySet>()
         .init_resource::<StartupSplash>()
         .add_systems(
             Startup,

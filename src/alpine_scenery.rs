@@ -164,11 +164,9 @@ impl ProceduralSceneryCache {
                 .insert("ice_glaze_nor".to_string(), images.add(nor));
         } else if let Some((prefix, (diff, nor, arm))) = garden_scenery::generate_pbr_set(name) {
             self.insert_pbr_triplet(prefix, diff, nor, arm, images);
-        } else if let Some((prefix, (diff, nor))) = garden_scenery::generate_cutout_set(name) {
+        } else if let Some((prefix, diff)) = garden_scenery::generate_cutout_set(name) {
             self.textures
                 .insert(format!("{prefix}_diff"), images.add(diff));
-            self.textures
-                .insert(format!("{prefix}_nor"), images.add(nor));
         }
 
         self.textures.get(name).cloned()
@@ -609,48 +607,54 @@ pub(crate) fn heightfield_to_normal_image(heights: &[f32], size: usize, strength
 /// Neige alpine fine : micro-ondulations éoliennes (sastrugi), grain poudreux cristallin
 /// et micro-paillettes de givre spéculaires.
 fn generate_fine_snow_pbr_set(size: usize) -> (Image, Image, Image) {
-    let mut diff = vec![0u8; size * size * 4];
-    let mut arm = vec![0u8; size * size * 4];
-    let mut heights = vec![0.0f32; size * size];
-
-    for y in 0..size {
+    let rows = garden_scenery::bake_rows(size, size, |x, y| {
+        let u = x as f32 / size as f32;
         let v = y as f32 / size as f32;
-        for x in 0..size {
-            let u = x as f32 / size as f32;
 
-            // Ondulations éoliennes douces + micro-grain de poudreuse
-            let warp = periodic_fbm(u, v, 4, 3, 101) * 0.14;
-            let wind_wave =
-                ((u * 3.0 + v * 7.0 + warp * 4.2) * TAU).sin() * 0.5 + 0.5;
-            let wind_ridge = periodic_ridged_fbm(u + warp * 0.4, v * 1.0, 6, 4, 211);
-            let fine_grain = periodic_fbm(u, v, 32, 4, 307);
-            let micro_crystal = periodic_value_noise(u, v, 128, 128, 409);
+        // Ondulations éoliennes douces + micro-grain de poudreuse
+        let warp = periodic_fbm(u, v, 4, 3, 101) * 0.14;
+        let wind_wave = ((u * 3.0 + v * 7.0 + warp * 4.2) * TAU).sin() * 0.5 + 0.5;
+        let wind_ridge = periodic_ridged_fbm(u + warp * 0.4, v * 1.0, 6, 4, 211);
+        let fine_grain = periodic_fbm(u, v, 32, 4, 307);
+        let micro_crystal = periodic_value_noise(u, v, 128, 128, 409);
 
-            let h = wind_wave * 0.28 + wind_ridge * 0.44 + fine_grain * 0.22 + micro_crystal * 0.06;
-            heights[y * size + x] = h;
+        let h = wind_wave * 0.28 + wind_ridge * 0.44 + fine_grain * 0.22 + micro_crystal * 0.06;
 
-            // Nuances subtiles : creux légèrement bleutés, crêtes blanc pur givré
-            let shade = (h - 0.35).clamp(0.0, 0.65) / 0.65;
-            let r = 0.885 + shade * 0.110;
-            let g = 0.932 + shade * 0.064;
-            let b = 0.985 + shade * 0.015;
+        // Nuances subtiles : creux légèrement bleutés, crêtes blanc pur givré
+        let shade = (h - 0.35).clamp(0.0, 0.65) / 0.65;
+        let r = 0.885 + shade * 0.110;
+        let g = 0.932 + shade * 0.064;
+        let b = 0.985 + shade * 0.015;
 
-            // Paillettes de cristal de glace reflétant le soleil
-            let sparkle = if micro_crystal > 0.915 { 1.0 } else { 0.0 };
-            let ao = (0.84 + h * 0.18).clamp(0.76, 1.0);
-            let roughness = (0.84 - shade * 0.14 - sparkle * 0.52).clamp(0.18, 0.92);
+        // Paillettes de cristal de glace reflétant le soleil
+        let sparkle = if micro_crystal > 0.915 { 1.0 } else { 0.0 };
+        let ao = (0.84 + h * 0.18).clamp(0.76, 1.0);
+        let roughness = (0.84 - shade * 0.14 - sparkle * 0.52).clamp(0.18, 0.92);
 
-            let idx = (y * size + x) * 4;
-            diff[idx] = (r.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 1] = (g.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 2] = (b.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 3] = 255;
+        (
+            [
+                (r.clamp(0.0, 1.0) * 255.0) as u8,
+                (g.clamp(0.0, 1.0) * 255.0) as u8,
+                (b.clamp(0.0, 1.0) * 255.0) as u8,
+                255u8,
+            ],
+            [
+                (ao * 255.0) as u8,
+                (roughness * 255.0) as u8,
+                (sparkle * 18.0) as u8,
+                255u8,
+            ],
+            h,
+        )
+    });
 
-            arm[idx] = (ao * 255.0) as u8;
-            arm[idx + 1] = (roughness * 255.0) as u8;
-            arm[idx + 2] = (sparkle * 18.0) as u8;
-            arm[idx + 3] = 255;
-        }
+    let mut diff = Vec::with_capacity(size * size * 4);
+    let mut arm = Vec::with_capacity(size * size * 4);
+    let mut heights = Vec::with_capacity(size * size);
+    for (d, a, h) in rows {
+        diff.extend_from_slice(&d);
+        arm.extend_from_slice(&a);
+        heights.push(h);
     }
 
     let diff_img = build_mipmapped_rgba_image(
@@ -678,53 +682,60 @@ fn generate_fine_snow_pbr_set(size: usize) -> (Image, Image, Image) {
 /// Glace glaciaire translucide d'aspect cristallin : facettes Voronoï, fissures blanches internes,
 /// micro-rayures et brillance spéculaire élevée.
 fn generate_glacial_ice_pbr_set(size: usize) -> (Image, Image, Image) {
-    let mut diff = vec![0u8; size * size * 4];
-    let mut arm = vec![0u8; size * size * 4];
-    let mut heights = vec![0.0f32; size * size];
-
-    for y in 0..size {
+    let rows = garden_scenery::bake_rows(size, size, |x, y| {
+        let u = x as f32 / size as f32;
         let v = y as f32 / size as f32;
-        for x in 0..size {
-            let u = x as f32 / size as f32;
 
-            let warp_u = u + (periodic_fbm(u, v, 5, 3, 501) - 0.5) * 0.08;
-            let warp_v = v + (periodic_fbm(u, v, 5, 3, 577) - 0.5) * 0.08;
-            let (_f1, edge_macro, cell_id) = periodic_voronoi(warp_u, warp_v, 7, 613);
-            let (_f1_fine, edge_fine, _) = periodic_voronoi(warp_u, warp_v, 18, 677);
-            let depth_cloud = periodic_fbm(u, v, 10, 4, 733);
-            let scratches = periodic_ridged_fbm(u * 1.0, v * 1.0, 24, 3, 787);
+        let warp_u = u + (periodic_fbm(u, v, 5, 3, 501) - 0.5) * 0.08;
+        let warp_v = v + (periodic_fbm(u, v, 5, 3, 577) - 0.5) * 0.08;
+        let (_f1, edge_macro, cell_id) = periodic_voronoi(warp_u, warp_v, 7, 613);
+        let (_f1_fine, edge_fine, _) = periodic_voronoi(warp_u, warp_v, 18, 677);
+        let depth_cloud = periodic_fbm(u, v, 10, 4, 733);
+        let scratches = periodic_ridged_fbm(u * 1.0, v * 1.0, 24, 3, 787);
 
-            // Veines de fracture blanches givrées
-            let crack_macro = (1.0 - (edge_macro / 0.065).clamp(0.0, 1.0)).powi(2);
-            let crack_fine = (1.0 - (edge_fine / 0.045).clamp(0.0, 1.0)).powi(3) * 0.65;
-            let frost_vein = (crack_macro + crack_fine).clamp(0.0, 1.0);
+        // Veines de fracture blanches givrées
+        let crack_macro = (1.0 - (edge_macro / 0.065).clamp(0.0, 1.0)).powi(2);
+        let crack_fine = (1.0 - (edge_fine / 0.045).clamp(0.0, 1.0)).powi(3) * 0.65;
+        let frost_vein = (crack_macro + crack_fine).clamp(0.0, 1.0);
 
-            let h = cell_id * 0.22 + depth_cloud * 0.18 + scratches * 0.12 - frost_vein * 0.26;
-            heights[y * size + x] = h;
+        let h = cell_id * 0.22 + depth_cloud * 0.18 + scratches * 0.12 - frost_vein * 0.26;
 
-            let deep_r = 0.44 + depth_cloud * 0.22 + cell_id * 0.08;
-            let deep_g = 0.76 + depth_cloud * 0.14 + cell_id * 0.05;
-            let deep_b = 0.94 + depth_cloud * 0.05;
+        let deep_r = 0.44 + depth_cloud * 0.22 + cell_id * 0.08;
+        let deep_g = 0.76 + depth_cloud * 0.14 + cell_id * 0.05;
+        let deep_b = 0.94 + depth_cloud * 0.05;
 
-            let r = deep_r + (0.95 - deep_r) * frost_vein;
-            let g = deep_g + (0.98 - deep_g) * frost_vein;
-            let b = deep_b + (1.00 - deep_b) * frost_vein;
+        let r = deep_r + (0.95 - deep_r) * frost_vein;
+        let g = deep_g + (0.98 - deep_g) * frost_vein;
+        let b = deep_b + (1.00 - deep_b) * frost_vein;
 
-            let ao = (0.86 - crack_macro * 0.18 + depth_cloud * 0.10).clamp(0.65, 1.0);
-            let roughness = (0.11 + scratches * 0.09 + frost_vein * 0.42).clamp(0.08, 0.68);
-            let metallic = (0.10 * (1.0 - frost_vein)).clamp(0.0, 0.14);
+        let ao = (0.86 - crack_macro * 0.18 + depth_cloud * 0.10).clamp(0.65, 1.0);
+        let roughness = (0.11 + scratches * 0.09 + frost_vein * 0.42).clamp(0.08, 0.68);
+        let metallic = (0.10 * (1.0 - frost_vein)).clamp(0.0, 0.14);
 
-            let idx = (y * size + x) * 4;
-            diff[idx] = (r.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 1] = (g.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 2] = (b.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 3] = 255;
+        (
+            [
+                (r.clamp(0.0, 1.0) * 255.0) as u8,
+                (g.clamp(0.0, 1.0) * 255.0) as u8,
+                (b.clamp(0.0, 1.0) * 255.0) as u8,
+                255u8,
+            ],
+            [
+                (ao * 255.0) as u8,
+                (roughness * 255.0) as u8,
+                (metallic * 255.0) as u8,
+                255u8,
+            ],
+            h,
+        )
+    });
 
-            arm[idx] = (ao * 255.0) as u8;
-            arm[idx + 1] = (roughness * 255.0) as u8;
-            arm[idx + 2] = (metallic * 255.0) as u8;
-            arm[idx + 3] = 255;
-        }
+    let mut diff = Vec::with_capacity(size * size * 4);
+    let mut arm = Vec::with_capacity(size * size * 4);
+    let mut heights = Vec::with_capacity(size * size);
+    for (d, a, h) in rows {
+        diff.extend_from_slice(&d);
+        arm.extend_from_slice(&a);
+        heights.push(h);
     }
 
     (
@@ -753,59 +764,61 @@ fn generate_glacial_ice_pbr_set(size: usize) -> (Image, Image, Image) {
 /// Granit / gneiss alpin haute définition : strates rocheuses clivées, grain minéral fin
 /// (quartz, feldspath, biotite) et givre accumulé dans les micro-reliefs.
 fn generate_alpine_granite_pbr_set(size: usize) -> (Image, Image, Image) {
-    let mut diff = vec![0u8; size * size * 4];
-    let mut arm = vec![0u8; size * size * 4];
-    let mut heights = vec![0.0f32; size * size];
-
-    for y in 0..size {
+    let rows = garden_scenery::bake_rows(size, size, |x, y| {
+        let u = x as f32 / size as f32;
         let v = y as f32 / size as f32;
-        for x in 0..size {
-            let u = x as f32 / size as f32;
 
-            let strata_warp = periodic_fbm(u, v, 4, 3, 901) * 0.16;
-            let (_f1, cleave_edge, block_tone) =
-                periodic_voronoi(u + strata_warp * 0.5, v + strata_warp, 9, 953);
-            let crags = periodic_ridged_fbm(u, v + strata_warp * 0.6, 8, 4, 1013);
-            let mineral_grain = periodic_fbm(u, v, 48, 3, 1087);
-            let mica_speck = periodic_value_noise(u, v, 128, 128, 1151);
+        let strata_warp = periodic_fbm(u, v, 4, 3, 901) * 0.16;
+        let (_f1, cleave_edge, block_tone) =
+            periodic_voronoi(u + strata_warp * 0.5, v + strata_warp, 9, 953);
+        let crags = periodic_ridged_fbm(u, v + strata_warp * 0.6, 8, 4, 1013);
+        let mineral_grain = periodic_fbm(u, v, 48, 3, 1087);
+        let mica_speck = periodic_value_noise(u, v, 128, 128, 1151);
 
-            let crevice = (1.0 - (cleave_edge / 0.075).clamp(0.0, 1.0)).powi(2);
-            let h = crags * 0.55 + block_tone * 0.22 + mineral_grain * 0.23 - crevice * 0.42;
-            heights[y * size + x] = h;
+        let crevice = (1.0 - (cleave_edge / 0.075).clamp(0.0, 1.0)).powi(2);
+        let h = crags * 0.55 + block_tone * 0.22 + mineral_grain * 0.23 - crevice * 0.42;
 
-            // Teinte granit gris-bleuté alpin + mouchetures minérales
-            let base = 0.36 + crags * 0.20 + (block_tone - 0.5) * 0.09 + (mineral_grain - 0.5) * 0.16;
-            let speck_shift = if mica_speck > 0.82 {
-                0.10
-            } else if mica_speck < 0.16 {
-                -0.11
-            } else {
-                0.0
-            };
-            let rock_lum = (base + speck_shift) * (1.0 - crevice * 0.52);
+        // Teinte granit gris-bleuté alpin + mouchetures minérales
+        let base = 0.36 + crags * 0.20 + (block_tone - 0.5) * 0.09 + (mineral_grain - 0.5) * 0.16;
+        let speck_shift = if mica_speck > 0.82 {
+            0.10
+        } else if mica_speck < 0.16 {
+            -0.11
+        } else {
+            0.0
+        };
+        let rock_lum = (base + speck_shift) * (1.0 - crevice * 0.52);
 
-            // Givre blanc accroché sur les crêtes rocheuses saillantes
-            let frost_mask = ((h - 0.54) / 0.22).clamp(0.0, 1.0);
-            let frost = frost_mask * frost_mask * 0.72;
+        // Givre blanc accroché sur les crêtes rocheuses saillantes
+        let frost_mask = ((h - 0.54) / 0.22).clamp(0.0, 1.0);
+        let frost = frost_mask * frost_mask * 0.72;
 
-            let r = rock_lum * 0.93 + (0.93 - rock_lum * 0.93) * frost;
-            let g = rock_lum * 0.97 + (0.96 - rock_lum * 0.97) * frost;
-            let b = (rock_lum * 1.06).min(0.95) + (1.00 - (rock_lum * 1.06).min(0.95)) * frost;
+        let r = rock_lum * 0.93 + (0.93 - rock_lum * 0.93) * frost;
+        let g = rock_lum * 0.97 + (0.96 - rock_lum * 0.97) * frost;
+        let b = (rock_lum * 1.06).min(0.95) + (1.00 - (rock_lum * 1.06).min(0.95)) * frost;
 
-            let ao = (0.92 - crevice * 0.55 + crags * 0.08).clamp(0.28, 1.0);
-            let roughness = (0.86 - (mica_speck - 0.5).max(0.0) * 0.22 - frost * 0.12).clamp(0.52, 0.95);
+        let ao = (0.92 - crevice * 0.55 + crags * 0.08).clamp(0.28, 1.0);
+        let roughness = (0.86 - (mica_speck - 0.5).max(0.0) * 0.22 - frost * 0.12).clamp(0.52, 0.95);
 
-            let idx = (y * size + x) * 4;
-            diff[idx] = (r.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 1] = (g.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 2] = (b.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 3] = 255;
+        (
+            [
+                (r.clamp(0.0, 1.0) * 255.0) as u8,
+                (g.clamp(0.0, 1.0) * 255.0) as u8,
+                (b.clamp(0.0, 1.0) * 255.0) as u8,
+                255u8,
+            ],
+            [(ao * 255.0) as u8, (roughness * 255.0) as u8, 0u8, 255u8],
+            h,
+        )
+    });
 
-            arm[idx] = (ao * 255.0) as u8;
-            arm[idx + 1] = (roughness * 255.0) as u8;
-            arm[idx + 2] = 0;
-            arm[idx + 3] = 255;
-        }
+    let mut diff = Vec::with_capacity(size * size * 4);
+    let mut arm = Vec::with_capacity(size * size * 4);
+    let mut heights = Vec::with_capacity(size * size);
+    for (d, a, h) in rows {
+        diff.extend_from_slice(&d);
+        arm.extend_from_slice(&a);
+        heights.push(h);
     }
 
     (
@@ -833,45 +846,47 @@ fn generate_alpine_granite_pbr_set(size: usize) -> (Image, Image, Image) {
 
 /// Écorce d'épicéa / sapin alpin : écailles verticales fissurées brun-roux sombre et givre fin.
 fn generate_pine_bark_pbr_set(size: usize) -> (Image, Image, Image) {
-    let mut diff = vec![0u8; size * size * 4];
-    let mut arm = vec![0u8; size * size * 4];
-    let mut heights = vec![0.0f32; size * size];
-
-    for y in 0..size {
+    let rows = garden_scenery::bake_rows(size, size, |x, y| {
+        let u = x as f32 / size as f32;
         let v = y as f32 / size as f32;
-        for x in 0..size {
-            let u = x as f32 / size as f32;
 
-            // Étirement vertical fort pour imiter les sillons d'écorce de conifère
-            let furrow = periodic_ridged_fbm(u * 1.0, v * 0.25, 16, 4, 1301);
-            let (_f1, scale_edge, plate_id) = periodic_voronoi(u, (v * 0.35).fract(), 14, 1361);
-            let fibers = periodic_value_noise(u, v, 96, 24, 1423);
+        // Étirement vertical fort pour imiter les sillons d'écorce de conifère
+        let furrow = periodic_ridged_fbm(u * 1.0, v * 0.25, 16, 4, 1301);
+        let (_f1, scale_edge, plate_id) = periodic_voronoi(u, (v * 0.35).fract(), 14, 1361);
+        let fibers = periodic_value_noise(u, v, 96, 24, 1423);
 
-            let fissure = (1.0 - (scale_edge / 0.08).clamp(0.0, 1.0)).powi(2);
-            let h = furrow * 0.55 + plate_id * 0.20 + fibers * 0.15 - fissure * 0.45;
-            heights[y * size + x] = h;
+        let fissure = (1.0 - (scale_edge / 0.08).clamp(0.0, 1.0)).powi(2);
+        let h = furrow * 0.55 + plate_id * 0.20 + fibers * 0.15 - fissure * 0.45;
 
-            let bark = (0.24 + furrow * 0.20 + plate_id * 0.08) * (1.0 - fissure * 0.55);
-            let frost = ((fibers - 0.72) / 0.28).clamp(0.0, 1.0) * fissure * 0.65;
+        let bark = (0.24 + furrow * 0.20 + plate_id * 0.08) * (1.0 - fissure * 0.55);
+        let frost = ((fibers - 0.72) / 0.28).clamp(0.0, 1.0) * fissure * 0.65;
 
-            let r = bark * 1.25 + (0.90 - bark * 1.25) * frost;
-            let g = bark * 0.86 + (0.94 - bark * 0.86) * frost;
-            let b = bark * 0.64 + (0.98 - bark * 0.64) * frost;
+        let r = bark * 1.25 + (0.90 - bark * 1.25) * frost;
+        let g = bark * 0.86 + (0.94 - bark * 0.86) * frost;
+        let b = bark * 0.64 + (0.98 - bark * 0.64) * frost;
 
-            let ao = (0.90 - fissure * 0.56).clamp(0.28, 1.0);
-            let roughness = (0.90 - frost * 0.18).clamp(0.68, 0.96);
+        let ao = (0.90 - fissure * 0.56).clamp(0.28, 1.0);
+        let roughness = (0.90 - frost * 0.18).clamp(0.68, 0.96);
 
-            let idx = (y * size + x) * 4;
-            diff[idx] = (r.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 1] = (g.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 2] = (b.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 3] = 255;
+        (
+            [
+                (r.clamp(0.0, 1.0) * 255.0) as u8,
+                (g.clamp(0.0, 1.0) * 255.0) as u8,
+                (b.clamp(0.0, 1.0) * 255.0) as u8,
+                255u8,
+            ],
+            [(ao * 255.0) as u8, (roughness * 255.0) as u8, 0u8, 255u8],
+            h,
+        )
+    });
 
-            arm[idx] = (ao * 255.0) as u8;
-            arm[idx + 1] = (roughness * 255.0) as u8;
-            arm[idx + 2] = 0;
-            arm[idx + 3] = 255;
-        }
+    let mut diff = Vec::with_capacity(size * size * 4);
+    let mut arm = Vec::with_capacity(size * size * 4);
+    let mut heights = Vec::with_capacity(size * size);
+    for (d, a, h) in rows {
+        diff.extend_from_slice(&d);
+        arm.extend_from_slice(&a);
+        heights.push(h);
     }
 
     (
@@ -899,50 +914,52 @@ fn generate_pine_bark_pbr_set(size: usize) -> (Image, Image, Image) {
 
 /// Ramure dense d'aiguilles de sapin alpin saupoudrées de givre fin.
 fn generate_pine_needles_pbr_set(size: usize) -> (Image, Image, Image) {
-    let mut diff = vec![0u8; size * size * 4];
-    let mut arm = vec![0u8; size * size * 4];
-    let mut heights = vec![0.0f32; size * size];
-
-    for y in 0..size {
+    let rows = garden_scenery::bake_rows(size, size, |x, y| {
+        let u = x as f32 / size as f32;
         let v = y as f32 / size as f32;
-        for x in 0..size {
-            let u = x as f32 / size as f32;
 
-            // Motifs d'aiguilles fines entrecroisées en chevrons + bouquets de rameaux
-            let sprig_cluster = periodic_fbm(u, v, 8, 3, 1511);
-            let needle_a = periodic_ridged_fbm(u, v, 36, 3, 1559);
-            let needle_b = periodic_value_noise(u, v, 96, 48, 1607);
-            let frost_clump = periodic_fbm(u, v, 14, 3, 1663);
+        // Motifs d'aiguilles fines entrecroisées en chevrons + bouquets de rameaux
+        let sprig_cluster = periodic_fbm(u, v, 8, 3, 1511);
+        let needle_a = periodic_ridged_fbm(u, v, 36, 3, 1559);
+        let needle_b = periodic_value_noise(u, v, 96, 48, 1607);
+        let frost_clump = periodic_fbm(u, v, 14, 3, 1663);
 
-            let h = sprig_cluster * 0.36 + needle_a * 0.42 + needle_b * 0.22;
-            heights[y * size + x] = h;
+        let h = sprig_cluster * 0.36 + needle_a * 0.42 + needle_b * 0.22;
 
-            let needle_shade = (0.35 + needle_a * 0.45 + needle_b * 0.25) * (0.65 + sprig_cluster * 0.45);
-            let rime = ((frost_clump * 0.65 + needle_b * 0.35 - 0.62) / 0.26).clamp(0.0, 1.0);
-            let rime = rime * rime * 0.68;
+        let needle_shade = (0.35 + needle_a * 0.45 + needle_b * 0.25) * (0.65 + sprig_cluster * 0.45);
+        let rime = ((frost_clump * 0.65 + needle_b * 0.35 - 0.62) / 0.26).clamp(0.0, 1.0);
+        let rime = rime * rime * 0.68;
 
-            let base_r = 0.10 + needle_shade * 0.11;
-            let base_g = 0.26 + needle_shade * 0.25;
-            let base_b = 0.19 + needle_shade * 0.18;
+        let base_r = 0.10 + needle_shade * 0.11;
+        let base_g = 0.26 + needle_shade * 0.25;
+        let base_b = 0.19 + needle_shade * 0.18;
 
-            let r = base_r + (0.91 - base_r) * rime;
-            let g = base_g + (0.96 - base_g) * rime;
-            let b = base_b + (0.99 - base_b) * rime;
+        let r = base_r + (0.91 - base_r) * rime;
+        let g = base_g + (0.96 - base_g) * rime;
+        let b = base_b + (0.99 - base_b) * rime;
 
-            let ao = (0.48 + h * 0.56).clamp(0.36, 1.0);
-            let roughness = (0.82 - rime * 0.16 - needle_b * 0.08).clamp(0.54, 0.92);
+        let ao = (0.48 + h * 0.56).clamp(0.36, 1.0);
+        let roughness = (0.82 - rime * 0.16 - needle_b * 0.08).clamp(0.54, 0.92);
 
-            let idx = (y * size + x) * 4;
-            diff[idx] = (r.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 1] = (g.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 2] = (b.clamp(0.0, 1.0) * 255.0) as u8;
-            diff[idx + 3] = 255;
+        (
+            [
+                (r.clamp(0.0, 1.0) * 255.0) as u8,
+                (g.clamp(0.0, 1.0) * 255.0) as u8,
+                (b.clamp(0.0, 1.0) * 255.0) as u8,
+                255u8,
+            ],
+            [(ao * 255.0) as u8, (roughness * 255.0) as u8, 0u8, 255u8],
+            h,
+        )
+    });
 
-            arm[idx] = (ao * 255.0) as u8;
-            arm[idx + 1] = (roughness * 255.0) as u8;
-            arm[idx + 2] = 0;
-            arm[idx + 3] = 255;
-        }
+    let mut diff = Vec::with_capacity(size * size * 4);
+    let mut arm = Vec::with_capacity(size * size * 4);
+    let mut heights = Vec::with_capacity(size * size);
+    for (d, a, h) in rows {
+        diff.extend_from_slice(&d);
+        arm.extend_from_slice(&a);
+        heights.push(h);
     }
 
     (
@@ -1347,125 +1364,123 @@ fn generate_atmospheric_sky_texture(sky: &SkyConfig, width: u32, height: u32) ->
     let alpenglow = Vec3::from_array(sky.alpenglow_color);
     let sun_col = Vec3::from_array(sky.sun_color);
 
-    let mut pixels = vec![0u8; (width * height * 4) as usize];
-
-    for py in 0..height {
+    let px = garden_scenery::bake_rows(width as usize, height as usize, |px, py| {
         // Bevy Sphere::uv : v = 0 au pôle Nord (+Y, zénith), v = 1 au pôle Sud (-Y)
         let v = (py as f32 + 0.5) / height as f32;
         let phi = PI * (0.5 - v); // +PI/2 au zénith, 0 à l'horizon, -PI/2 au nadir
         let cos_phi = phi.cos();
         let sin_phi = phi.sin();
 
-        for px in 0..width {
-            let u = (px as f32 + 0.5) / width as f32;
-            let theta = u * TAU;
-            // Correspond exactement à la sphère Y-up de `build_inverted_skydome_mesh`
-            let dir = Vec3::new(
-                cos_phi * theta.sin(),
-                sin_phi,
-                -cos_phi * theta.cos(),
-            )
-            .normalize();
+        let u = (px as f32 + 0.5) / width as f32;
+        let theta = u * TAU;
+        // Correspond exactement à la sphère Y-up de `build_inverted_skydome_mesh`
+        let dir = Vec3::new(
+            cos_phi * theta.sin(),
+            sin_phi,
+            -cos_phi * theta.cos(),
+        )
+        .normalize();
 
-            let elev = dir.y.max(0.0);
-            let sun_dot = dir.dot(sun_dir).clamp(-1.0, 1.0);
-            let sun_angle = sun_dot.acos();
+        let elev = dir.y.max(0.0);
+        let sun_dot = dir.dot(sun_dir).clamp(-1.0, 1.0);
+        let sun_angle = sun_dot.acos();
 
-            // 1. Gradient atmosphérique Rayleigh (zénith cobalt -> azur alpin -> brume d'horizon)
-            let upper_t = elev.powf(0.52);
-            let mut col = if upper_t < 0.45 {
-                horizon.lerp(mid_sky, upper_t / 0.45)
-            } else {
-                mid_sky.lerp(zenith, (upper_t - 0.45) / 0.55)
-            };
+        // 1. Gradient atmosphérique Rayleigh (zénith cobalt -> azur alpin -> brume d'horizon)
+        let upper_t = elev.powf(0.52);
+        let mut col = if upper_t < 0.45 {
+            horizon.lerp(mid_sky, upper_t / 0.45)
+        } else {
+            mid_sky.lerp(zenith, (upper_t - 0.45) / 0.55)
+        };
 
-            // Sous l'horizon : fondu doux vers la brume glacée pour éviter toute coupure
-            if dir.y < 0.0 {
-                let below = (-dir.y * 4.0).clamp(0.0, 1.0);
-                col = horizon.lerp(horizon * 0.84, below);
-            }
-
-            // 2. Alpenglow & diffusion Mie dorée autour de l'azimut solaire près de l'horizon
-            let horizon_band = (1.0 - (dir.y.abs() / 0.34).clamp(0.0, 1.0)).powi(2);
-            let sun_az_align = (sun_dot * 0.5 + 0.5).powf(3.2);
-            col = col.lerp(alpenglow, (horizon_band * sun_az_align * 0.58).clamp(0.0, 0.75));
-
-            // 3. Voiles de cirrus & nuages lenticulaires d'altitude (projetés sans couture en 3D/cylindrique)
-            if dir.y > 0.015 && sky.cirrus_intensity > 0.01 {
-                let sky_proj_u = u;
-                let sky_proj_v = (1.0 - elev.powf(0.65)).clamp(0.0, 0.999);
-                let warp1 = periodic_fbm(sky_proj_u, sky_proj_v, 4, 3, 4101);
-                let warp2 = periodic_fbm(
-                    (sky_proj_u + 0.37).fract(),
-                    (sky_proj_v + 0.19).fract(),
-                    6,
-                    3,
-                    4177,
-                );
-                let streak = periodic_fbm(
-                    (sky_proj_u + (warp1 - 0.5) * 0.14).fract(),
-                    (sky_proj_v * 2.0 + (warp2 - 0.5) * 0.08).fract(),
-                    8,
-                    5,
-                    4253,
-                );
-                let wispy = periodic_ridged_fbm(
-                    (sky_proj_u + warp2 * 0.09).fract(),
-                    (sky_proj_v + warp1 * 0.06).fract(),
-                    12,
-                    4,
-                    4339,
-                );
-
-                let raw_cloud = (streak * 0.68 + wispy * 0.36 - 0.48) / 0.36;
-                let horizon_fade = smoothstep(((dir.y - 0.02) / 0.16).clamp(0.0, 1.0));
-                let zenith_fade = 1.0 - (elev * 0.32);
-                let cloud_density =
-                    (raw_cloud.clamp(0.0, 1.0).powf(1.35) * horizon_fade * zenith_fade * sky.cirrus_intensity)
-                        .clamp(0.0, 0.88);
-
-                // Diffusion argentée/dorée des cirrus éclairés par le soleil
-                let forward_lit = sun_dot.max(0.0).powf(4.0);
-                let cloud_base = Vec3::new(0.87, 0.92, 0.98)
-                    .lerp(Vec3::new(1.0, 0.97, 0.91), 0.38 + forward_lit * 0.62);
-                let cloud_shadow = Vec3::new(0.62, 0.73, 0.88);
-                let shade_t = (0.35 + warp1 * 0.45 + forward_lit * 0.45).clamp(0.0, 1.0);
-                let cloud_col = cloud_shadow.lerp(cloud_base, shade_t);
-                col = col.lerp(cloud_col, cloud_density);
-            }
-
-            // 4. Couronne solaire Mie, halo de cristaux de glace à 22° (parhélie alpin) & disque solaire
-            let mie_corona = (-sun_angle * 4.8).exp() * 0.36 + (-sun_angle * 16.0).exp() * 0.52;
-            col += sun_col * mie_corona;
-
-            if sky.sun_halo && dir.y > -0.02 {
-                // Halo atmosphérique subtil à ~22° (0.384 rad) causé par les cristaux de glace en haute altitude
-                let halo_dist = ((sun_angle - 0.384) / 0.048).abs();
-                let halo = (-halo_dist * halo_dist).exp() * 0.085;
-                // Légère irisation chaude à l'intérieur, bleutée à l'extérieur
-                let tint = if sun_angle < 0.384 {
-                    Vec3::new(1.0, 0.88, 0.76)
-                } else {
-                    Vec3::new(0.82, 0.93, 1.0)
-                };
-                col += tint * halo;
-            }
-
-            // Disque solaire net avec limbe adouci
-            let sun_radius = 0.024f32;
-            if sun_angle < sun_radius * 2.2 {
-                let disc = 1.0 - smoothstep(((sun_angle - sun_radius * 0.75) / (sun_radius * 1.1)).clamp(0.0, 1.0));
-                col = col.lerp(Vec3::ONE, (disc * 0.96).clamp(0.0, 1.0));
-            }
-
-            let idx = ((py * width + px) * 4) as usize;
-            pixels[idx] = (col.x.clamp(0.0, 1.0) * 255.0) as u8;
-            pixels[idx + 1] = (col.y.clamp(0.0, 1.0) * 255.0) as u8;
-            pixels[idx + 2] = (col.z.clamp(0.0, 1.0) * 255.0) as u8;
-            pixels[idx + 3] = 255;
+        // Sous l'horizon : fondu doux vers la brume glacée pour éviter toute coupure
+        if dir.y < 0.0 {
+            let below = (-dir.y * 4.0).clamp(0.0, 1.0);
+            col = horizon.lerp(horizon * 0.84, below);
         }
-    }
 
+        // 2. Alpenglow & diffusion Mie dorée autour de l'azimut solaire près de l'horizon
+        let horizon_band = (1.0 - (dir.y.abs() / 0.34).clamp(0.0, 1.0)).powi(2);
+        let sun_az_align = (sun_dot * 0.5 + 0.5).powf(3.2);
+        col = col.lerp(alpenglow, (horizon_band * sun_az_align * 0.58).clamp(0.0, 0.75));
+
+        // 3. Voiles de cirrus & nuages lenticulaires d'altitude (projetés sans couture en 3D/cylindrique)
+        if dir.y > 0.015 && sky.cirrus_intensity > 0.01 {
+            let sky_proj_u = u;
+            let sky_proj_v = (1.0 - elev.powf(0.65)).clamp(0.0, 0.999);
+            let warp1 = periodic_fbm(sky_proj_u, sky_proj_v, 4, 3, 4101);
+            let warp2 = periodic_fbm(
+                (sky_proj_u + 0.37).fract(),
+                (sky_proj_v + 0.19).fract(),
+                6,
+                3,
+                4177,
+            );
+            let streak = periodic_fbm(
+                (sky_proj_u + (warp1 - 0.5) * 0.14).fract(),
+                (sky_proj_v * 2.0 + (warp2 - 0.5) * 0.08).fract(),
+                8,
+                5,
+                4253,
+            );
+            let wispy = periodic_ridged_fbm(
+                (sky_proj_u + warp2 * 0.09).fract(),
+                (sky_proj_v + warp1 * 0.06).fract(),
+                12,
+                4,
+                4339,
+            );
+
+            let raw_cloud = (streak * 0.68 + wispy * 0.36 - 0.48) / 0.36;
+            let horizon_fade = smoothstep(((dir.y - 0.02) / 0.16).clamp(0.0, 1.0));
+            let zenith_fade = 1.0 - (elev * 0.32);
+            let cloud_density =
+                (raw_cloud.clamp(0.0, 1.0).powf(1.35) * horizon_fade * zenith_fade * sky.cirrus_intensity)
+                    .clamp(0.0, 0.88);
+
+            // Diffusion argentée/dorée des cirrus éclairés par le soleil
+            let forward_lit = sun_dot.max(0.0).powf(4.0);
+            let cloud_base = Vec3::new(0.87, 0.92, 0.98)
+                .lerp(Vec3::new(1.0, 0.97, 0.91), 0.38 + forward_lit * 0.62);
+            let cloud_shadow = Vec3::new(0.62, 0.73, 0.88);
+            let shade_t = (0.35 + warp1 * 0.45 + forward_lit * 0.45).clamp(0.0, 1.0);
+            let cloud_col = cloud_shadow.lerp(cloud_base, shade_t);
+            col = col.lerp(cloud_col, cloud_density);
+        }
+
+        // 4. Couronne solaire Mie, halo de cristaux de glace à 22° (parhélie alpin) & disque solaire
+        let mie_corona = (-sun_angle * 4.8).exp() * 0.36 + (-sun_angle * 16.0).exp() * 0.52;
+        col += sun_col * mie_corona;
+
+        if sky.sun_halo && dir.y > -0.02 {
+            // Halo atmosphérique subtil à ~22° (0.384 rad) causé par les cristaux de glace en haute altitude
+            let halo_dist = ((sun_angle - 0.384) / 0.048).abs();
+            let halo = (-halo_dist * halo_dist).exp() * 0.085;
+            // Légère irisation chaude à l'intérieur, bleutée à l'extérieur
+            let tint = if sun_angle < 0.384 {
+                Vec3::new(1.0, 0.88, 0.76)
+            } else {
+                Vec3::new(0.82, 0.93, 1.0)
+            };
+            col += tint * halo;
+        }
+
+        // Disque solaire net avec limbe adouci
+        let sun_radius = 0.024f32;
+        if sun_angle < sun_radius * 2.2 {
+            let disc = 1.0 - smoothstep(((sun_angle - sun_radius * 0.75) / (sun_radius * 1.1)).clamp(0.0, 1.0));
+            col = col.lerp(Vec3::ONE, (disc * 0.96).clamp(0.0, 1.0));
+        }
+
+        [
+            (col.x.clamp(0.0, 1.0) * 255.0) as u8,
+            (col.y.clamp(0.0, 1.0) * 255.0) as u8,
+            (col.z.clamp(0.0, 1.0) * 255.0) as u8,
+            255u8,
+        ]
+    });
+
+    let pixels = px.into_iter().flatten().collect();
     build_mipmapped_rgba_image(width, height, pixels, true, true, false, MipKind::Color)
 }
 

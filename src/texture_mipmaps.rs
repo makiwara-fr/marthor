@@ -1,22 +1,34 @@
 //! Ajoute une chaîne de mipmaps aux textures photographiques (JPG) des cartes, que Bevy charge
 //! sans mipmaps : sans elles, pavés et tuiles scintillent dès quelques mètres.
 
+use std::collections::HashSet;
+
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 
 use crate::alpine_scenery::{MipKind, build_mipmapped_rgba_image};
+
+/// Ensemble des images photographiques déjà enrichies en mipmaps.
+/// Indispensable car `build_mipmapped_rgba_image` utilise `RenderAssetUsages::RENDER_WORLD`,
+/// ce qui fait retirer l'image de `Assets<Image>` côté CPU dès son upload GPU.
+#[derive(Resource, Default)]
+pub struct MipmapReadySet(pub HashSet<AssetId<Image>>);
 
 pub fn generate_loaded_texture_mipmaps(
     mut events: EventReader<AssetEvent<Image>>,
     asset_server: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut mipmap_ready: Option<ResMut<MipmapReadySet>>,
 ) {
     let mut jobs = Vec::new();
     for event in events.read() {
         let AssetEvent::Added { id } = event else {
             continue;
         };
+        if mipmap_ready.as_ref().is_some_and(|r| r.0.contains(id)) {
+            continue;
+        }
         let Some(path) = asset_server.get_path(*id) else {
             continue;
         };
@@ -39,6 +51,10 @@ pub fn generate_loaded_texture_mipmaps(
         };
         if let (1, Some(data)) = (image.texture_descriptor.mip_level_count, &image.data) {
             jobs.push((*id, image.width(), image.height(), data.clone(), is_srgb, kind));
+        } else if image.texture_descriptor.mip_level_count > 1 {
+            if let Some(ref mut ready) = mipmap_ready {
+                ready.0.insert(*id);
+            }
         }
     }
     if jobs.is_empty() {
@@ -59,6 +75,9 @@ pub fn generate_loaded_texture_mipmaps(
     let changed: Vec<AssetId<Image>> = done.iter().map(|(id, _)| *id).collect();
     for (id, image) in done {
         images.insert(id, image);
+        if let Some(ref mut ready) = mipmap_ready {
+            ready.0.insert(id);
+        }
     }
 
     // Un matériau garde l'ancienne texture GPU tant qu'il n'est pas lui-même marqué modifié

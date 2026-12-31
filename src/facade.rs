@@ -3,13 +3,15 @@
 
 use std::f32::consts::PI;
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
+use bevy::render::mesh::{Indices, PrimitiveTopology};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 
 use crate::alpine_scenery::ProceduralSceneryCache;
 use crate::garden_scenery::{CardMesh, foliage_material};
-use crate::map::{MapEntity, build_box_mapped_cuboid};
+use crate::map::MapEntity;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FacadeConfig {
@@ -23,23 +25,82 @@ pub struct FacadeConfig {
     pub door_base: f32,
 }
 
-/// Accumule des pavés orientés dans un unique maillage.
+/// Accumule des pavés orientés dans un unique maillage sans allocations ni calculs de tangentes intermédiaires.
 struct Parts {
-    mesh: Option<Mesh>,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    indices: Vec<u32>,
     uv_tile: f32,
 }
 
 impl Parts {
     fn new(uv_tile: f32) -> Self {
-        Self { mesh: None, uv_tile }
+        Self {
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            indices: Vec::new(),
+            uv_tile: uv_tile.max(0.25),
+        }
     }
 
     fn add(&mut self, tf: Transform, size: Vec3) {
-        let part = build_box_mapped_cuboid(size, self.uv_tile).transformed_by(tf);
-        match &mut self.mesh {
-            Some(mesh) => mesh.merge(&part).expect("pavés aux attributs identiques"),
-            None => self.mesh = Some(part),
+        let hx = size.x * 0.5;
+        let hy = size.y * 0.5;
+        let hz = size.z * 0.5;
+        let tile = self.uv_tile;
+
+        // 6 faces CCW vues de l'extérieur, UV box-mappées identiques à `build_box_mapped_cuboid`
+        let faces: [(Vec3, [Vec3; 4]); 6] = [
+            // +Z
+            (Vec3::Z, [Vec3::new(-hx, -hy, hz), Vec3::new(hx, -hy, hz), Vec3::new(hx, hy, hz), Vec3::new(-hx, hy, hz)]),
+            // -Z
+            (Vec3::NEG_Z, [Vec3::new(hx, -hy, -hz), Vec3::new(-hx, -hy, -hz), Vec3::new(-hx, hy, -hz), Vec3::new(hx, hy, -hz)]),
+            // +X
+            (Vec3::X, [Vec3::new(hx, -hy, hz), Vec3::new(hx, -hy, -hz), Vec3::new(hx, hy, -hz), Vec3::new(hx, hy, hz)]),
+            // -X
+            (Vec3::NEG_X, [Vec3::new(-hx, -hy, -hz), Vec3::new(-hx, -hy, hz), Vec3::new(-hx, hy, hz), Vec3::new(-hx, hy, -hz)]),
+            // +Y
+            (Vec3::Y, [Vec3::new(-hx, hy, hz), Vec3::new(hx, hy, hz), Vec3::new(hx, hy, -hz), Vec3::new(-hx, hy, -hz)]),
+            // -Y
+            (Vec3::NEG_Y, [Vec3::new(-hx, -hy, -hz), Vec3::new(hx, -hy, -hz), Vec3::new(hx, -hy, hz), Vec3::new(-hx, -hy, hz)]),
+        ];
+
+        for (local_n, verts) in faces {
+            let base = self.positions.len() as u32;
+            let world_n = (tf.rotation * local_n).normalize_or(Vec3::Y).to_array();
+            for p in verts {
+                let uv = if local_n.y.abs() > 0.5 {
+                    [p.x / tile, p.z / tile]
+                } else if local_n.x.abs() > 0.5 {
+                    [p.z / tile, -p.y / tile]
+                } else {
+                    [p.x / tile, -p.y / tile]
+                };
+                self.positions.push(tf.transform_point(p).to_array());
+                self.normals.push(world_n);
+                self.uvs.push(uv);
+            }
+            self.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
+    }
+
+    fn finish(self) -> Option<Mesh> {
+        if self.positions.is_empty() {
+            return None;
+        }
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
+        mesh.insert_indices(Indices::U32(self.indices));
+        let _ = mesh.generate_tangents();
+        Some(mesh)
     }
 }
 
@@ -205,7 +266,7 @@ pub fn spawn_facade(
         ),
     ];
     for (parts, material) in layers {
-        if let Some(mesh) = parts.mesh {
+        if let Some(mesh) = parts.finish() {
             commands.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), tf, MapEntity));
         }
     }

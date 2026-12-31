@@ -12,6 +12,7 @@ use crate::map::{ArenaMap, MapCatalog};
 use crate::player::{
     GameState, StartMapMatchEvent, ToastMessage, grab_cursor, release_cursor,
 };
+use crate::texture_mipmaps::MipmapReadySet;
 use crate::weapon::WeaponCatalog;
 
 /// Nombre de frames rendues derrière le loader avant de lancer la construction synchrone
@@ -271,6 +272,9 @@ pub struct LoadingTracker {
     pub target_state: GameState,
     pub map_name: String,
     pub tracked_assets: Vec<UntypedHandle>,
+    /// Handles forts conservés d'une carte à l'autre pour éviter de recharger
+    /// et re-mipmap les textures JPG et modèles glTF déjà visités.
+    pub retained_assets: Vec<UntypedHandle>,
     pub mipmap_images: Vec<AssetId<Image>>,
     pub loaded_count: usize,
     pub total_count: usize,
@@ -288,6 +292,7 @@ impl Default for LoadingTracker {
             target_state: GameState::MapSelect,
             map_name: String::new(),
             tracked_assets: Vec::new(),
+            retained_assets: Vec::new(),
             mipmap_images: Vec::new(),
             loaded_count: 0,
             total_count: 0,
@@ -367,6 +372,9 @@ impl LoadingTracker {
     ) {
         self.tracked_assets.clear();
         for h in handles {
+            if !self.retained_assets.iter().any(|existing| existing.id() == h.id()) {
+                self.retained_assets.push(h.clone());
+            }
             if !self.tracked_assets.iter().any(|existing| existing.id() == h.id()) {
                 self.tracked_assets.push(h);
             }
@@ -459,6 +467,7 @@ pub fn drive_loading_pipeline(
     mut build_events: EventWriter<BuildMapMatchEvent>,
     asset_server: Res<AssetServer>,
     images: Res<Assets<Image>>,
+    mipmap_ready: Option<Res<MipmapReadySet>>,
     sound: Res<SoundEngine>,
     mut toast: ResMut<ToastMessage>,
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
@@ -520,9 +529,11 @@ pub fn drive_loading_pipeline(
                     asset_server.get_load_state(*id),
                     Some(bevy::asset::LoadState::Failed(_))
                 );
-                let has_mips = images
-                    .get(*id)
-                    .is_some_and(|img| img.texture_descriptor.mip_level_count > 1);
+                let already_recorded = mipmap_ready.as_ref().is_some_and(|r| r.0.contains(id));
+                let has_mips = already_recorded
+                    || images
+                        .get(*id)
+                        .is_some_and(|img| img.texture_descriptor.mip_level_count > 1);
                 if has_mips || failed {
                     mipmaps_done += 1;
                 }
@@ -673,9 +684,20 @@ mod tests {
         let id1 = AssetId::<Image>::default();
         tracker.register_built_map_assets(vec![h1, h2], vec![id1, id1], None);
         assert_eq!(tracker.tracked_assets.len(), 1);
+        assert_eq!(tracker.retained_assets.len(), 1);
         assert_eq!(tracker.mipmap_images.len(), 1);
         assert_eq!(tracker.total_count, 2);
         assert!(matches!(tracker.phase, LoadingPhase::WaitingAssets { .. }));
+    }
+
+    #[test]
+    fn mipmap_ready_set_recognizes_render_world_extracted_images() {
+        let mut ready = MipmapReadySet::default();
+        let id = AssetId::<Image>::default();
+        let images = Assets::<Image>::default();
+        assert!(images.get(id).is_none());
+        ready.0.insert(id);
+        assert!(ready.0.contains(&id));
     }
 
     #[test]

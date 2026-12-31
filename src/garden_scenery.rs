@@ -97,7 +97,7 @@ pub struct SmokePuff {
 // ============================================================================
 
 /// Évalue `f(x, y)` pour chaque pixel, en répartissant les lignes sur les coeurs disponibles.
-fn bake_rows<T, F>(width: usize, height: usize, f: F) -> Vec<T>
+pub(crate) fn bake_rows<T, F>(width: usize, height: usize, f: F) -> Vec<T>
 where
     T: Clone + Default + Send,
     F: Fn(usize, usize) -> T + Sync,
@@ -312,7 +312,6 @@ fn generate_lawn() -> PbrSet {
 struct Canvas {
     size: usize,
     px: Vec<[f32; 4]>,
-    heights: Vec<f32>,
 }
 
 impl Canvas {
@@ -321,7 +320,6 @@ impl Canvas {
             size,
             // Fond transparent mais coloré : évite les liserés sombres au filtrage
             px: vec![[background.x, background.y, background.z, 0.0]; size * size],
-            heights: vec![0.0; size * size],
         }
     }
 
@@ -353,7 +351,6 @@ impl Canvas {
                     *c += (s - *c) * cover;
                 }
                 p[3] = p[3].max(cover);
-                self.heights[i] = 0.3 + vein * 0.7;
             }
         }
     }
@@ -386,13 +383,10 @@ impl Canvas {
         self.leaf(c, Vec2::splat(r * 0.26), 0.0, 0.0, heart);
     }
 
-    fn finish(self) -> (Image, Image) {
+    fn finish(self) -> Image {
         let bytes = self.px.iter().flat_map(|p| p.map(to_byte)).collect();
         let n = self.size as u32;
-        (
-            build_mipmapped_rgba_image(n, n, bytes, true, false, false, MipKind::FoliageAlpha),
-            heightfield_to_normal_image(&self.heights, self.size, 2.0, false),
-        )
+        build_mipmapped_rgba_image(n, n, bytes, true, false, false, MipKind::FoliageAlpha)
     }
 }
 
@@ -411,16 +405,13 @@ const AUTUMN_LEAVES: [Vec3; 4] = [
     Vec3::new(0.62, 0.42, 0.22),
 ];
 
-fn rgba_set(size: usize, pixels: Vec<[f32; 4]>) -> (Image, Image) {
+fn rgba_image(size: usize, pixels: Vec<[f32; 4]>) -> Image {
     let bytes = pixels.iter().flat_map(|p| p.map(to_byte)).collect();
     let n = size as u32;
-    (
-        build_mipmapped_rgba_image(n, n, bytes, true, false, false, MipKind::Color),
-        heightfield_to_normal_image(&vec![0.0; size * size], size, 1.0, false),
-    )
+    build_mipmapped_rgba_image(n, n, bytes, true, false, false, MipKind::Color)
 }
 
-fn generate_smoke_puff() -> (Image, Image) {
+fn generate_smoke_puff() -> Image {
     const N: usize = 128;
     let px = bake_rows(N, N, |x, y| {
         let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / N as f32 * 2.0 - 1.0;
@@ -430,11 +421,11 @@ fn generate_smoke_puff() -> (Image, Image) {
         let tone = 0.78 + billow * 0.30;
         [tone, tone, tone, alpha * edge]
     });
-    rgba_set(N, px)
+    rgba_image(N, px)
 }
 
 /// Bannière à deux pointes : champ mi-parti, galon doré et losange central.
-fn generate_banner(kind: usize) -> Option<(Image, Image)> {
+fn generate_banner(kind: usize) -> Option<Image> {
     const N: usize = 256;
     let (left, right) = *[
         (Vec3::new(0.56, 0.10, 0.10), Vec3::new(0.44, 0.07, 0.08)),
@@ -459,11 +450,11 @@ fn generate_banner(kind: usize) -> Option<(Image, Image)> {
         let c = color * (0.70 + weave * 0.22 + dirt * 0.28);
         [c.x, c.y, c.z, if v < bottom { 1.0 } else { 0.0 }]
     });
-    Some(rgba_set(N, px))
+    Some(rgba_image(N, px))
 }
 
-/// Textures détourées `procedural:<préfixe>_{diff,nor}`.
-pub fn generate_cutout_set(name: &str) -> Option<(String, (Image, Image))> {
+/// Textures détourées `procedural:<préfixe>_diff`.
+pub fn generate_cutout_set(name: &str) -> Option<(String, Image)> {
     let prefix = name.rsplit_once('_')?.0;
     if prefix == "smoke_puff" {
         return Some((prefix.to_string(), generate_smoke_puff()));
@@ -595,7 +586,7 @@ fn cloud_density(p: Vec3, coverage: f32, octaves: u32) -> f32 {
 
 /// Lance un rayon dans la couche nuageuse et renvoie `(couleur, opacité)`.
 fn march_clouds(dir: Vec3, sun: Vec3, sky: &SkyConfig, jitter: f32) -> (Vec3, f32) {
-    const STEPS: usize = 34;
+    const STEPS: usize = 22;
     // Rayon rallongé près de l'horizon comme sur une couche courbe
     let slope = (dir.y * dir.y + 0.006).sqrt();
     let near = CLOUD_BASE / slope;
@@ -617,14 +608,14 @@ fn march_clouds(dir: Vec3, sun: Vec3, sky: &SkyConfig, jitter: f32) -> (Vec3, f3
         if d <= 0.0 {
             continue;
         }
-        let toward_sun: f32 = (1..=4)
-            .map(|s| cloud_density(sample + sun * (s as f32 * 0.075), sky.cumulus_coverage, 3))
+        let toward_sun: f32 = (1..=3)
+            .map(|s| cloud_density(sample + sun * (s as f32 * 0.095), sky.cumulus_coverage, 3))
             .sum();
         let h = (p.y - CLOUD_BASE) / CLOUD_DEPTH;
-        let direct = (-toward_sun * 0.50).exp();
+        let direct = (-toward_sun * 0.62).exp();
         let ambient = Vec3::new(0.66, 0.73, 0.83).lerp(Vec3::new(0.80, 0.86, 0.95), h);
         let lit = ambient * 0.80 + sun_col * direct * (0.52 + forward * 0.35);
-        let absorbed = 1.0 - (-d * step.min(0.12) * 26.0).exp();
+        let absorbed = 1.0 - (-d * step.min(0.18) * 26.0).exp();
         light += lit * absorbed * transmit;
         transmit *= 1.0 - absorbed;
         if transmit < 0.02 {
@@ -644,8 +635,8 @@ fn march_clouds(dir: Vec3, sun: Vec3, sky: &SkyConfig, jitter: f32) -> (Vec3, f3
 
 /// Texture panoramique de l'hémisphère supérieur (v = 0 au zénith, v = 1 à l'horizon).
 pub fn generate_cumulus_texture(sky: &SkyConfig) -> Image {
-    const W: usize = 3072;
-    const H: usize = 768;
+    const W: usize = 1536;
+    const H: usize = 384;
     let sun = sky.sun_direction();
     let px = bake_rows(W, H, |x, y| {
         let dir = hemisphere_dir((x as f32 + 0.5) / W as f32, (y as f32 + 0.5) / H as f32);

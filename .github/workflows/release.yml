@@ -41,29 +41,9 @@ jobs:
           fi
           echo "version=$TAG" >> "$GITHUB_OUTPUT"
 
-  # Task 1: tests on Linux, Windows and macOS (in parallel)
-  test:
-    name: Test (${{ matrix.os }})
-    needs: validate
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --release --locked
-
-  # Task 2: bundle the application on each OS (in parallel with the tests)
+  # Test then bundle on each OS (3 parallel jobs, one dependency build each)
   bundle:
-    name: Bundle (${{ matrix.os }})
+    name: Test & bundle (${{ matrix.os }})
     needs: validate
     strategy:
       fail-fast: false
@@ -88,7 +68,10 @@ jobs:
           sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked
+      - name: Test
+        run: cargo test --release --locked
+      - name: Build
+        run: cargo build --release --locked
 
       # The game reads assets/, config/, maps/, weapons/ and locales/ next to the executable.
       - name: Stage files
@@ -133,10 +116,10 @@ jobs:
             ${{ env.STAGE }}.dmg
           if-no-files-found: error
 
-  # Task 3: attach the packages to the GitHub release (only if tests and bundles passed)
+  # Attach the packages to the GitHub release (only if every OS passed)
   publish:
     name: Upload to release
-    needs: [test, bundle]
+    needs: bundle
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

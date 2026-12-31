@@ -1,10 +1,12 @@
+use bevy::asset::RenderAssetUsages;
+use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
 use crate::audio::SoundEngine;
 use crate::config::{InputMode, ResolvedControls, VideoAudioConfig};
 use crate::effects::CHROMA_PALETTE;
-use crate::loader::LoadingTracker;
+use crate::loader::{LoadingTracker, StartupSplash};
 use crate::map::MapCatalog;
 use crate::player::{
     GameMode, GameState, MatchOutcome, MatchSession, PLAYER_MAX_HP, Player,
@@ -18,6 +20,14 @@ pub struct InGameHudElement;
 
 #[derive(Component)]
 pub struct LoadingOverlay;
+
+#[derive(Component)]
+pub struct StartupSplashOverlay;
+
+#[derive(Component)]
+pub struct StartupSplashLogo {
+    pub slide_index: usize,
+}
 
 #[derive(Component)]
 pub struct LoadingMapText;
@@ -234,6 +244,10 @@ const CJK_FONT_JP_REGULAR_PATH: &str = "assets/fonts/NotoSansJP-Medium.otf";
 const CJK_FONT_JP_BOLD_PATH: &str = "assets/fonts/NotoSansJP-Bold.otf";
 const CJK_FONT_SC_REGULAR_PATH: &str = "assets/fonts/NotoSansSC-Medium.otf";
 const CJK_FONT_SC_BOLD_PATH: &str = "assets/fonts/NotoSansSC-Bold.otf";
+const STARTUP_LOGO_DISK_PATH: &str = "assets/pics/makiwara_soft.jpeg";
+const STARTUP_LOGO_ASSET_PATH: &str = "pics/makiwara_soft.jpeg";
+const BEVY_LOGO_DISK_PATH: &str = "assets/pics/bevy_logo_dark.png";
+const BEVY_LOGO_ASSET_PATH: &str = "pics/bevy_logo_dark.png";
 
 /// Polices Unicode complètes (accents latins, CJK pour japonais/chinois, guillemets, tirets, symboles)
 /// remplaçant la police par défaut de Bevy (`FiraMono-subset.ttf`, limitée à l'ASCII `0x20..=0x7E`).
@@ -326,8 +340,45 @@ pub fn install_ui_fonts_for_language(app: &mut App, language: &str) {
     });
 }
 
+fn load_startup_logo_image(
+    images: &mut Assets<Image>,
+    asset_server: &AssetServer,
+    disk_path: &str,
+    asset_path: &str,
+    extension: &'static str,
+) -> Handle<Image> {
+    let candidate = std::path::Path::new(disk_path);
+    let path = if candidate.is_file() {
+        Some(candidate.to_path_buf())
+    } else {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|dir| dir.join(disk_path)))
+            .filter(|p| p.is_file())
+    };
+
+    if let Some(path) = path {
+        if let Ok(bytes) = std::fs::read(&path) {
+            if let Ok(image) = Image::from_buffer(
+                &bytes,
+                ImageType::Extension(extension),
+                CompressedImageFormats::NONE,
+                true,
+                ImageSampler::default(),
+                RenderAssetUsages::RENDER_WORLD,
+            ) {
+                return images.add(image);
+            }
+        }
+    }
+
+    asset_server.load(asset_path.to_string())
+}
+
 pub fn setup_hud(
     mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    asset_server: Res<AssetServer>,
     ui_fonts: Res<UiFonts>,
     controls: Res<ResolvedControls>,
     video_cfg: Res<VideoAudioConfig>,
@@ -1138,6 +1189,7 @@ pub fn setup_hud(
                 ..default()
             },
             BackgroundColor(Color::srgba(0.05, 0.08, 0.16, 0.98)),
+            Visibility::Hidden,
             ZIndex(30),
             LoadingOverlay,
         ))
@@ -1249,6 +1301,72 @@ pub fn setup_hud(
                     ));
                 });
             });
+        });
+
+    // 8. ÉCRAN SPLASH DE DÉMARRAGE (logo Makiwara Software puis logo Bevy centrés sur fond noir
+    //    pendant 2 s chacun avec fondu au noir, pendant le chargement parallèle des ressources)
+    let makiwara_logo_handle = load_startup_logo_image(
+        &mut images,
+        &asset_server,
+        STARTUP_LOGO_DISK_PATH,
+        STARTUP_LOGO_ASSET_PATH,
+        "jpeg",
+    );
+    let bevy_logo_handle = load_startup_logo_image(
+        &mut images,
+        &asset_server,
+        BEVY_LOGO_DISK_PATH,
+        BEVY_LOGO_ASSET_PATH,
+        "png",
+    );
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::BLACK),
+            ZIndex(50),
+            StartupSplashOverlay,
+        ))
+        .with_children(|root| {
+            root.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    height: Val::Percent(60.0),
+                    max_width: Val::Percent(80.0),
+                    aspect_ratio: Some(1.0),
+                    ..default()
+                },
+                ImageNode {
+                    image: makiwara_logo_handle,
+                    color: Color::WHITE,
+                    ..default()
+                },
+                StartupSplashLogo { slide_index: 0 },
+            ));
+
+            root.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: Val::Percent(45.0),
+                    max_width: Val::Px(520.0),
+                    max_height: Val::Percent(30.0),
+                    aspect_ratio: Some(4.0),
+                    ..default()
+                },
+                ImageNode {
+                    image: bevy_logo_handle,
+                    color: Color::srgba(1.0, 1.0, 1.0, 0.0),
+                    ..default()
+                },
+                Visibility::Hidden,
+                StartupSplashLogo { slide_index: 1 },
+            ));
         });
 }
 
@@ -2382,6 +2500,7 @@ pub fn update_loading_overlay(
     time: Res<Time>,
     state: Res<State<GameState>>,
     loading: Option<Res<LoadingTracker>>,
+    splash: Option<Res<StartupSplash>>,
     mut overlay_q: Query<&mut Visibility, With<LoadingOverlay>>,
     mut fill_q: Query<(&mut Node, &mut BackgroundColor), With<LoadingProgressFill>>,
     mut dots_q: Query<
@@ -2394,7 +2513,8 @@ pub fn update_loading_overlay(
         Query<&mut Text, With<LoadingPercentText>>,
     )>,
 ) {
-    let is_loading = *state.get() == GameState::Loading;
+    let covered_by_splash = splash.as_ref().is_some_and(|s| s.covers_loading_overlay());
+    let is_loading = *state.get() == GameState::Loading && !covered_by_splash;
 
     if let Ok(mut vis) = overlay_q.single_mut() {
         *vis = if is_loading {
@@ -2459,6 +2579,40 @@ pub fn update_loading_overlay(
     }
 }
 
+/// Met à jour l'écran de démarrage (logos centrés sur fond noir puis fondu au noir).
+pub fn update_startup_splash_overlay(
+    splash: Res<StartupSplash>,
+    mut overlay_q: Query<
+        (&mut Visibility, &mut Node, &mut BackgroundColor),
+        With<StartupSplashOverlay>,
+    >,
+    mut logo_q: Query<
+        (&StartupSplashLogo, &mut Visibility, &mut ImageNode),
+        Without<StartupSplashOverlay>,
+    >,
+) {
+    if let Ok((mut vis, mut node, mut bg)) = overlay_q.single_mut() {
+        if splash.is_visible() {
+            *vis = Visibility::Visible;
+            node.display = Display::Flex;
+            *bg = BackgroundColor(Color::srgba(0.0, 0.0, 0.0, splash.backdrop_alpha()));
+        } else {
+            *vis = Visibility::Hidden;
+            node.display = Display::None;
+        }
+    }
+
+    for (logo, mut vis, mut image_node) in &mut logo_q {
+        let alpha = splash.logo_alpha_for(logo.slide_index);
+        *vis = if alpha > 0.0 {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+        image_node.color = Color::srgba(1.0, 1.0, 1.0, alpha);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2466,6 +2620,47 @@ mod tests {
         ComputedTextBlock, CosmicFontSystem, JustifyText, LineBreak, SwashCache, TextBounds,
         TextPipeline, cosmic_text,
     };
+
+    #[test]
+    fn startup_logos_decode_synchronously_from_assets() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>();
+
+        let asset_server = app.world().resource::<AssetServer>().clone();
+        let (makiwara_handle, bevy_handle) = {
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            (
+                load_startup_logo_image(
+                    &mut images,
+                    &asset_server,
+                    STARTUP_LOGO_DISK_PATH,
+                    STARTUP_LOGO_ASSET_PATH,
+                    "jpeg",
+                ),
+                load_startup_logo_image(
+                    &mut images,
+                    &asset_server,
+                    BEVY_LOGO_DISK_PATH,
+                    BEVY_LOGO_ASSET_PATH,
+                    "png",
+                ),
+            )
+        };
+
+        let images = app.world().resource::<Assets<Image>>();
+        let makiwara = images
+            .get(&makiwara_handle)
+            .expect("assets/pics/makiwara_soft.jpeg doit être décodé immédiatement au démarrage");
+        assert!(makiwara.width() > 0 && makiwara.height() > 0);
+        assert_eq!(makiwara.width(), makiwara.height());
+
+        let bevy = images
+            .get(&bevy_handle)
+            .expect("assets/pics/bevy_logo_dark.png doit être décodé immédiatement au démarrage");
+        assert!(bevy.width() > 0 && bevy.height() > 0);
+        assert_eq!(bevy.width(), bevy.height() * 4);
+    }
 
     #[test]
     fn ui_fonts_shape_and_rasterize_all_french_accents_and_ui_symbols() {

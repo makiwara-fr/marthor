@@ -28,6 +28,202 @@ const MAX_RIG_WAIT_SECS: f32 = 1.5;
 /// Sécurité anti-blocage si un asset externe est corrompu ou manquant.
 const MAX_ASSET_WAIT_SECS: f32 = 20.0;
 
+/// Nombre de logos affichés séquentiellement au démarrage (Makiwara Software puis Bevy).
+pub const SPLASH_LOGO_COUNT: usize = 2;
+
+/// Durée d'affichage plein écran de chaque logo au démarrage (en secondes).
+pub const SPLASH_HOLD_SECS: f32 = 2.0;
+
+/// Durée d'apparition douce depuis le noir pour les logos suivants (en secondes).
+pub const SPLASH_FADE_IN_SECS: f32 = 0.4;
+
+/// Durée du fondu au noir du logo après ses 2 secondes d'affichage (en secondes).
+pub const SPLASH_FADE_TO_BLACK_SECS: f32 = 0.6;
+
+/// Durée de révélation douce du fond noir vers l'écran suivant (en secondes).
+pub const SPLASH_REVEAL_SECS: f32 = 0.3;
+
+fn smoothstep(t: f32) -> f32 {
+    let x = t.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SplashPhase {
+    /// Première frame de rendu : garantit que le premier logo est affiché avant le décompte des 2 s.
+    FirstFrame,
+    /// Apparition douce depuis le noir d'un logo suivant (`slide_index >= 1`).
+    FadeIn { slide_index: usize, elapsed_secs: f32 },
+    /// Logo centré affiché sur fond noir pendant 2 secondes (pendant le chargement parallèle).
+    Hold { slide_index: usize, elapsed_secs: f32 },
+    /// Effacement du logo courant via un fondu au noir (le fond reste noir opaque).
+    FadeToBlack { slide_index: usize, elapsed_secs: f32 },
+    /// Révélation douce de l'écran cible (menu ou chargement restant) depuis le noir.
+    Reveal { elapsed_secs: f32 },
+    /// Splash terminé et masqué.
+    Done,
+}
+
+/// État de la séquence de démarrage (logo Makiwara Software puis logo Bevy centrés sur fond noir).
+/// Le chargement des ressources s'exécute en parallèle pendant toute la durée du splash.
+#[derive(Resource, Debug, Clone)]
+pub struct StartupSplash {
+    pub phase: SplashPhase,
+}
+
+impl Default for StartupSplash {
+    fn default() -> Self {
+        Self {
+            phase: SplashPhase::FirstFrame,
+        }
+    }
+}
+
+impl StartupSplash {
+    pub fn advance(&mut self, dt: f32) {
+        let dt = dt.max(0.0);
+        match self.phase {
+            SplashPhase::FirstFrame => {
+                self.phase = SplashPhase::Hold {
+                    slide_index: 0,
+                    elapsed_secs: 0.0,
+                };
+            }
+            SplashPhase::FadeIn {
+                slide_index,
+                elapsed_secs,
+            } => {
+                let next = elapsed_secs + dt;
+                if next >= SPLASH_FADE_IN_SECS {
+                    self.phase = SplashPhase::Hold {
+                        slide_index,
+                        elapsed_secs: (next - SPLASH_FADE_IN_SECS).min(SPLASH_HOLD_SECS),
+                    };
+                } else {
+                    self.phase = SplashPhase::FadeIn {
+                        slide_index,
+                        elapsed_secs: next,
+                    };
+                }
+            }
+            SplashPhase::Hold {
+                slide_index,
+                elapsed_secs,
+            } => {
+                let next = elapsed_secs + dt;
+                if next >= SPLASH_HOLD_SECS {
+                    self.phase = SplashPhase::FadeToBlack {
+                        slide_index,
+                        elapsed_secs: (next - SPLASH_HOLD_SECS).min(SPLASH_FADE_TO_BLACK_SECS),
+                    };
+                } else {
+                    self.phase = SplashPhase::Hold {
+                        slide_index,
+                        elapsed_secs: next,
+                    };
+                }
+            }
+            SplashPhase::FadeToBlack {
+                slide_index,
+                elapsed_secs,
+            } => {
+                let next = elapsed_secs + dt;
+                if next >= SPLASH_FADE_TO_BLACK_SECS {
+                    if slide_index + 1 < SPLASH_LOGO_COUNT {
+                        self.phase = SplashPhase::FadeIn {
+                            slide_index: slide_index + 1,
+                            elapsed_secs: 0.0,
+                        };
+                    } else {
+                        self.phase = SplashPhase::Reveal { elapsed_secs: 0.0 };
+                    }
+                } else {
+                    self.phase = SplashPhase::FadeToBlack {
+                        slide_index,
+                        elapsed_secs: next,
+                    };
+                }
+            }
+            SplashPhase::Reveal { elapsed_secs } => {
+                let next = elapsed_secs + dt;
+                if next >= SPLASH_REVEAL_SECS {
+                    self.phase = SplashPhase::Done;
+                } else {
+                    self.phase = SplashPhase::Reveal { elapsed_secs: next };
+                }
+            }
+            SplashPhase::Done => {}
+        }
+    }
+
+    pub fn logo_alpha_for(&self, target_slide: usize) -> f32 {
+        match self.phase {
+            SplashPhase::FirstFrame => {
+                if target_slide == 0 {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            SplashPhase::FadeIn {
+                slide_index,
+                elapsed_secs,
+            } if slide_index == target_slide => smoothstep(elapsed_secs / SPLASH_FADE_IN_SECS),
+            SplashPhase::Hold { slide_index, .. } if slide_index == target_slide => 1.0,
+            SplashPhase::FadeToBlack {
+                slide_index,
+                elapsed_secs,
+            } if slide_index == target_slide => {
+                1.0 - smoothstep(elapsed_secs / SPLASH_FADE_TO_BLACK_SECS)
+            }
+            _ => 0.0,
+        }
+    }
+
+    pub fn backdrop_alpha(&self) -> f32 {
+        match self.phase {
+            SplashPhase::FirstFrame
+            | SplashPhase::FadeIn { .. }
+            | SplashPhase::Hold { .. }
+            | SplashPhase::FadeToBlack { .. } => 1.0,
+            SplashPhase::Reveal { elapsed_secs } => {
+                1.0 - smoothstep(elapsed_secs / SPLASH_REVEAL_SECS)
+            }
+            SplashPhase::Done => 0.0,
+        }
+    }
+
+    pub fn is_visible(&self) -> bool {
+        !matches!(self.phase, SplashPhase::Done)
+    }
+
+    /// Tant que les logos sont affichés ou en cours de fondu au noir, on retarde uniquement la
+    /// transition finale `Loading -> MapSelect` (le chargement lui-même continue en parallèle).
+    pub fn is_blocking_transition(&self) -> bool {
+        matches!(
+            self.phase,
+            SplashPhase::FirstFrame
+                | SplashPhase::FadeIn { .. }
+                | SplashPhase::Hold { .. }
+                | SplashPhase::FadeToBlack { .. }
+        )
+    }
+
+    /// Masque l'overlay de progression tant que le splash plein écran couvre déjà la fenêtre.
+    pub fn covers_loading_overlay(&self) -> bool {
+        self.is_blocking_transition()
+    }
+}
+
+/// Fait avancer le chronomètre du splash de démarrage à chaque frame.
+pub fn update_startup_splash(time: Res<Time>, mut splash: ResMut<StartupSplash>) {
+    if !splash.is_visible() {
+        return;
+    }
+    let dt = time.delta_secs().min(0.1);
+    splash.advance(dt);
+}
+
 /// Événement interne émis par le loader une fois l'overlay affiché à l'écran,
 /// pour lancer la construction effective de la carte sélectionnée.
 #[derive(Event, Debug, Clone, Copy)]
@@ -259,6 +455,7 @@ pub fn drive_loading_pipeline(
     state: Res<State<GameState>>,
     mut next_state: ResMut<NextState<GameState>>,
     mut loading: ResMut<LoadingTracker>,
+    splash: Option<Res<StartupSplash>>,
     mut build_events: EventWriter<BuildMapMatchEvent>,
     asset_server: Res<AssetServer>,
     images: Res<Assets<Image>>,
@@ -410,9 +607,17 @@ pub fn drive_loading_pipeline(
             } else {
                 loading.progress = 1.0;
                 loading.visual_progress = 1.0;
-                loading.phase = LoadingPhase::Idle;
 
                 let target = loading.target_state;
+                if target == GameState::MapSelect
+                    && splash.as_ref().is_some_and(|s| s.is_blocking_transition())
+                {
+                    // Ressources chargées et préchauffées en parallèle : on attend la fin du
+                    // fondu au noir du logo de démarrage avant de basculer vers le menu.
+                    return;
+                }
+
+                loading.phase = LoadingPhase::Idle;
                 if target == GameState::Playing {
                     if let Ok(mut window) = windows.single_mut() {
                         grab_cursor(&mut window);
@@ -471,5 +676,86 @@ mod tests {
         assert_eq!(tracker.mipmap_images.len(), 1);
         assert_eq!(tracker.total_count, 2);
         assert!(matches!(tracker.phase, LoadingPhase::WaitingAssets { .. }));
+    }
+
+    #[test]
+    fn startup_splash_sequences_both_logos_then_fades_to_black_and_reveals() {
+        let mut splash = StartupSplash::default();
+        assert_eq!(splash.phase, SplashPhase::FirstFrame);
+        assert_eq!(splash.logo_alpha_for(0), 1.0);
+        assert_eq!(splash.logo_alpha_for(1), 0.0);
+        assert_eq!(splash.backdrop_alpha(), 1.0);
+        assert!(splash.is_blocking_transition());
+
+        // Première frame : passage en phase Hold (logo 0) sans consommer les 2 secondes
+        splash.advance(0.05);
+        assert_eq!(
+            splash.phase,
+            SplashPhase::Hold {
+                slide_index: 0,
+                elapsed_secs: 0.0
+            }
+        );
+        assert_eq!(splash.logo_alpha_for(0), 1.0);
+        assert_eq!(splash.logo_alpha_for(1), 0.0);
+
+        // Pendant 1.9s : logo 0 toujours opaque sur fond noir
+        splash.advance(1.9);
+        assert!(matches!(splash.phase, SplashPhase::Hold { slide_index: 0, .. }));
+        assert_eq!(splash.logo_alpha_for(0), 1.0);
+        assert_eq!(splash.logo_alpha_for(1), 0.0);
+        assert_eq!(splash.backdrop_alpha(), 1.0);
+        assert!(splash.is_blocking_transition());
+
+        // À 2.0s + moitié du fondu : logo 0 en fondu au noir, fond toujours noir opaque
+        splash.advance(0.1 + SPLASH_FADE_TO_BLACK_SECS * 0.5);
+        assert!(matches!(
+            splash.phase,
+            SplashPhase::FadeToBlack { slide_index: 0, .. }
+        ));
+        assert!(splash.logo_alpha_for(0) > 0.0 && splash.logo_alpha_for(0) < 1.0);
+        assert_eq!(splash.logo_alpha_for(1), 0.0);
+        assert_eq!(splash.backdrop_alpha(), 1.0);
+        assert!(splash.is_blocking_transition());
+
+        // Fin du fondu au noir du logo 0 -> enchaîne sur FadeIn du logo 1 (Bevy)
+        splash.advance(SPLASH_FADE_TO_BLACK_SECS * 0.6);
+        assert!(matches!(splash.phase, SplashPhase::FadeIn { slide_index: 1, .. }));
+        assert_eq!(splash.logo_alpha_for(0), 0.0);
+        assert!(splash.is_blocking_transition());
+
+        // Fin du FadeIn -> Hold du logo 1 (Bevy)
+        splash.advance(SPLASH_FADE_IN_SECS + 0.05);
+        assert!(matches!(splash.phase, SplashPhase::Hold { slide_index: 1, .. }));
+        assert_eq!(splash.logo_alpha_for(0), 0.0);
+        assert_eq!(splash.logo_alpha_for(1), 1.0);
+        assert_eq!(splash.backdrop_alpha(), 1.0);
+        assert!(splash.is_blocking_transition());
+
+        // Après 2.0s d'affichage du logo 1 -> FadeToBlack du logo 1
+        splash.advance(SPLASH_HOLD_SECS + SPLASH_FADE_TO_BLACK_SECS * 0.4);
+        assert!(matches!(
+            splash.phase,
+            SplashPhase::FadeToBlack { slide_index: 1, .. }
+        ));
+        assert!(splash.logo_alpha_for(1) > 0.0 && splash.logo_alpha_for(1) < 1.0);
+        assert_eq!(splash.backdrop_alpha(), 1.0);
+        assert!(splash.is_blocking_transition());
+
+        // Fin du fondu au noir du logo 1 -> phase Reveal, débloque la transition vers MapSelect
+        splash.advance(SPLASH_FADE_TO_BLACK_SECS * 0.7);
+        assert!(matches!(splash.phase, SplashPhase::Reveal { .. }));
+        assert_eq!(splash.logo_alpha_for(0), 0.0);
+        assert_eq!(splash.logo_alpha_for(1), 0.0);
+        assert!(!splash.is_blocking_transition());
+        assert!(splash.is_visible());
+
+        // Fin du Reveal -> Done
+        splash.advance(SPLASH_REVEAL_SECS + 0.05);
+        assert_eq!(splash.phase, SplashPhase::Done);
+        assert_eq!(splash.logo_alpha_for(0), 0.0);
+        assert_eq!(splash.logo_alpha_for(1), 0.0);
+        assert_eq!(splash.backdrop_alpha(), 0.0);
+        assert!(!splash.is_visible());
     }
 }

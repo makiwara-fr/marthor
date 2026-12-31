@@ -34,11 +34,11 @@ use enemy::{
 use garden_scenery::{animate_garden, animate_village};
 use hud::{
     handle_hud_buttons, install_ui_fonts, setup_hud, update_hud_gameplay, update_hud_overlays,
-    update_hud_unfreeze, update_hud_vitals, update_loading_overlay,
+    update_hud_unfreeze, update_hud_vitals, update_loading_overlay, update_startup_splash_overlay,
 };
 use loader::{
-    BuildMapMatchEvent, drive_loading_pipeline, handle_start_map_requests,
-    setup_loader_and_preload,
+    BuildMapMatchEvent, StartupSplash, drive_loading_pipeline, handle_start_map_requests,
+    setup_loader_and_preload, update_startup_splash,
 };
 use loot::{LootDropProbabilities, setup_loot_assets, update_loot_items};
 use map::{
@@ -133,6 +133,7 @@ fn main() {
         .init_resource::<ToastMessage>()
         .init_resource::<UnfreezeProgress>()
         .init_resource::<ProceduralSceneryCache>()
+        .init_resource::<StartupSplash>()
         .add_systems(
             Startup,
             (
@@ -155,6 +156,7 @@ fn main() {
                     handle_pause_and_shortcuts,
                     handle_hud_buttons,
                     handle_start_map_requests,
+                    update_startup_splash,
                     drive_loading_pipeline,
                     handle_start_map_match,
                     handle_return_to_map_select,
@@ -184,11 +186,15 @@ fn main() {
                     animate_garden,
                     animate_village,
                     generate_loaded_texture_mipmaps,
+                )
+                    .chain(),
+                (
                     update_hud_gameplay,
                     update_hud_unfreeze,
                     update_hud_vitals,
                     update_hud_overlays,
                     update_loading_overlay,
+                    update_startup_splash_overlay,
                 )
                     .chain(),
             )

@@ -33,12 +33,12 @@ const MAX_ASSET_WAIT_SECS: f32 = 20.0;
 pub const SPLASH_LOGO_COUNT: usize = 2;
 
 /// Durée d'affichage plein écran de chaque logo au démarrage (en secondes).
-pub const SPLASH_HOLD_SECS: f32 = 2.0;
+pub const SPLASH_HOLD_SECS: f32 = 1.0;
 
 /// Durée d'apparition douce depuis le noir pour les logos suivants (en secondes).
 pub const SPLASH_FADE_IN_SECS: f32 = 0.4;
 
-/// Durée du fondu au noir du logo après ses 2 secondes d'affichage (en secondes).
+/// Durée du fondu au noir du logo après son affichage (en secondes).
 pub const SPLASH_FADE_TO_BLACK_SECS: f32 = 0.6;
 
 /// Durée de révélation douce du fond noir vers l'écran suivant (en secondes).
@@ -51,11 +51,11 @@ fn smoothstep(t: f32) -> f32 {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SplashPhase {
-    /// Première frame de rendu : garantit que le premier logo est affiché avant le décompte des 2 s.
+    /// Première frame de rendu : garantit que le premier logo est affiché avant le décompte de 1 s.
     FirstFrame,
     /// Apparition douce depuis le noir d'un logo suivant (`slide_index >= 1`).
     FadeIn { slide_index: usize, elapsed_secs: f32 },
-    /// Logo centré affiché sur fond noir pendant 2 secondes (pendant le chargement parallèle).
+    /// Logo centré affiché sur fond noir pendant 1 seconde (pendant le chargement parallèle).
     Hold { slide_index: usize, elapsed_secs: f32 },
     /// Effacement du logo courant via un fondu au noir (le fond reste noir opaque).
     FadeToBlack { slide_index: usize, elapsed_secs: f32 },
@@ -721,15 +721,15 @@ mod tests {
         assert_eq!(splash.logo_alpha_for(0), 1.0);
         assert_eq!(splash.logo_alpha_for(1), 0.0);
 
-        // Pendant 1.9s : logo 0 toujours opaque sur fond noir
-        splash.advance(1.9);
+        // Pendant 0.9s : logo 0 toujours opaque sur fond noir
+        splash.advance(0.9);
         assert!(matches!(splash.phase, SplashPhase::Hold { slide_index: 0, .. }));
         assert_eq!(splash.logo_alpha_for(0), 1.0);
         assert_eq!(splash.logo_alpha_for(1), 0.0);
         assert_eq!(splash.backdrop_alpha(), 1.0);
         assert!(splash.is_blocking_transition());
 
-        // À 2.0s + moitié du fondu : logo 0 en fondu au noir, fond toujours noir opaque
+        // À 1.0s + moitié du fondu : logo 0 en fondu au noir, fond toujours noir opaque
         splash.advance(0.1 + SPLASH_FADE_TO_BLACK_SECS * 0.5);
         assert!(matches!(
             splash.phase,

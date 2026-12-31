@@ -1304,7 +1304,7 @@ pub fn setup_hud(
         });
 
     // 8. ÉCRAN SPLASH DE DÉMARRAGE (logo Makiwara Software puis logo Bevy centrés sur fond noir
-    //    pendant 2 s chacun avec fondu au noir, pendant le chargement parallèle des ressources)
+    //    pendant 1 s chacun avec fondu au noir, pendant le chargement parallèle des ressources)
     let makiwara_logo_handle = load_startup_logo_image(
         &mut images,
         &asset_server,

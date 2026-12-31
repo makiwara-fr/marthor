@@ -125,3 +125,9 @@ health_restore_amount = 20   # HP restored by a health pack
 ## Open-source asset credits
 
 See [assets/CREDITS.md](assets/CREDITS.md).
+
+## License
+
+The source code, configuration files, maps, weapon definitions, translations, and build tools (`src/`, `config/`, `maps/`, `weapons/`, `locales/`, `tools/`) are licensed under the **MIT License** — see [LICENSE](LICENSE).
+
+Third-party assets under `assets/` remain under their respective licenses (CC0 1.0, SIL OFL 1.1, QAL v1.0) as listed in [assets/CREDITS.md](assets/CREDITS.md). Brand logos (`assets/pics/makiwara_soft.jpeg`, `assets/pics/bevy_logo_dark.png`) are excluded from the MIT License and remain the property of their respective owners.

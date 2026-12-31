@@ -2,6 +2,7 @@
 name = "marthor"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "FPS coloré et non violent en Rust (Bevy) avec modèles 3D open-source et configuration TOML"
 
 [dependencies]
